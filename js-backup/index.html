@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>HOTAKE (a.k.a ifhito)</title>
+  <meta name="description" content="HOTAKE a.k.a ifhito — Profile" />
+  <meta property="og:title" content="HOTAKE (a.k.a ifhito)" />
+  <meta property="og:description" content="HOTAKE a.k.a ifhito — Profile" />
+  <meta property="og:type" content="website" />
+  <meta name="theme-color" content="#f5f5f4" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Plain solid background & 3D game canvas -->
+  <div id="ambient-bg" aria-hidden="true"></div>
+  <canvas id="game-canvas" aria-hidden="true"></canvas>
+
+  <!-- Flying cards layer for Profile Mode flick animations -->
+  <div id="flying-layer" aria-hidden="true"></div>
+
+  <!-- Game Mode HUD -->
+  <header id="game-hud" aria-live="polite">
+    <div class="hud-top">
+      <button type="button" id="btn-exit-game" class="hud-btn hud-back">
+        <span aria-hidden="true">←</span> 名刺に戻る
+      </button>
+
+      <div class="hud-stats">
+        <div class="hud-stat">
+          <span class="hud-label">TIME</span>
+          <span class="hud-value mono" id="hud-time">30.0</span>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-label">SCORE</span>
+          <span class="hud-value mono" id="hud-score">0</span>
+        </div>
+        <div class="hud-stat hud-stat-best">
+          <span class="hud-label">BEST</span>
+          <span class="hud-value mono" id="hud-best">0</span>
+        </div>
+      </div>
+
+      <button type="button" id="btn-sound" class="hud-btn hud-icon-btn" aria-label="効果音切替" title="効果音 ON/OFF">
+        🔇
+      </button>
+    </div>
+
+    <div id="hud-combo" class="hud-combo" hidden>
+      <span id="hud-combo-count">2</span>x COMBO!
+    </div>
+  </header>
+
+  <!-- Center callout banner during camera shift -->
+  <div id="game-banner" class="game-banner" aria-hidden="true">
+    <p class="banner-sub">MEISHI BATTLE START</p>
+    <h2 class="banner-title">名刺投げモード開始！</h2>
+    <p class="banner-desc">役職が高いほど高得点！社長を狙え！</p>
+  </div>
+
+  <!-- Game Result Modal -->
+  <div id="game-result" class="game-result" hidden>
+    <div class="result-card">
+      <p class="result-eyebrow">TIME UP // RESULT</p>
+      <div class="result-rank-row">
+        <span class="result-rank-badge" id="result-rank">A</span>
+        <span class="result-rank-title" id="result-title">敏腕ビジネスパーソン</span>
+      </div>
+      <div class="result-score-box">
+        <span class="result-score-label">TOTAL SCORE</span>
+        <strong class="result-score-num mono" id="result-score">0</strong>
+      </div>
+      <div class="result-metrics">
+        <div>
+          <span>命中枚数</span>
+          <strong class="mono" id="result-hits">0枚</strong>
+        </div>
+        <div>
+          <span>最大コンボ</span>
+          <strong class="mono" id="result-max-combo">0</strong>
+        </div>
+        <div>
+          <span>ハイスコア</span>
+          <strong class="mono" id="result-best">0</strong>
+        </div>
+      </div>
+      <div class="result-actions">
+        <button type="button" id="btn-retry-timed" class="btn-primary">もう一回（30秒アタック）</button>
+        <button type="button" id="btn-retry-endless" class="btn-secondary">フリー練習（時間無制限）</button>
+        <button type="button" id="btn-result-back" class="btn-ghost">プロフィールに戻る</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Profile Layout -->
+  <main id="profile-shell" class="profile-shell">
+    <!-- Interactive Business Card Stage (shared between Profile Mode & Game Throwing Hand!) -->
+    <section class="card-area" aria-label="名刺">
+      <div id="card-stage" class="card-stage">
+        <div id="card-rig" class="card-rig">
+          <div id="meishi-card" class="meishi-card" tabindex="0" role="button" aria-label="名刺カード（クリックで裏返し、スワイプで弾く）">
+            <!-- FRONT FACE (表面：黄色×黒) -->
+            <div class="card-face card-front">
+              <div class="card-accent-bar" id="card-accent-bar"></div>
+
+              <div class="card-front-main">
+                <div class="card-identity">
+                  <p class="card-title" id="card-title">Software Engineer</p>
+                  <h1 class="card-name" id="card-name">HOTAKE</h1>
+                  <p class="card-name-sub mono" id="card-name-sub">a.k.a ifhito</p>
+                </div>
+                <div class="card-avatar-wrap" id="card-avatar-wrap" hidden>
+                  <img id="card-avatar-img" class="card-avatar-img" alt="" />
+                </div>
+              </div>
+
+              <div class="card-front-bottom">
+                <span class="card-flip-cue" aria-hidden="true">FLIP ↻</span>
+              </div>
+            </div>
+
+            <!-- BACK FACE (裏面：黒×黄色 自己紹介 & カテゴリアイコン選択) -->
+            <div class="card-face card-back">
+              <div class="card-back-top">
+                <div class="card-back-header">
+                  <p class="card-back-heading mono" id="card-back-heading">PROFILE &amp; LINKS</p>
+                  <span class="card-back-flip-cue mono" aria-hidden="true">FLIP ↻</span>
+                </div>
+                <p class="card-back-bio" id="card-back-bio">
+                  サウナ・バーガー・コーヒーと開発が好きです。
+                </p>
+              </div>
+              <div class="card-back-links" id="card-back-links" role="group" aria-label="リンクカテゴリ選択">
+                <!-- Category buttons populated from profile.json -->
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card Action Controls (Profile Mode) -->
+      <div class="card-controls fade-in-ui" id="card-controls">
+        <button type="button" id="btn-flip" class="control-pill">
+          <span class="pill-icon">↻</span> 裏面を見る
+        </button>
+        <button type="button" id="btn-profile-sound" class="control-pill control-pill-icon" aria-label="効果音切替" title="効果音 ON/OFF">
+          🔇
+        </button>
+      </div>
+    </section>
+
+    <!-- Category Links Drawer (smoothly slides open when a category icon on the card is clicked!) -->
+    <div class="links-drawer fade-in-ui" id="links-drawer" aria-hidden="true">
+      <div class="links-drawer-inner">
+        <section class="links-section" id="links-section" aria-label="選択カテゴリのリンク">
+          <div class="links-header">
+            <h2 class="section-heading mono" id="links-heading">CATEGORIES</h2>
+            <button type="button" id="btn-close-links" class="links-close-btn" aria-label="リンク一覧を閉じる">
+              ✕ 閉じる
+            </button>
+          </div>
+          <div id="links-list" class="links-list">
+            <!-- Populated dynamically when a category icon is clicked -->
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <footer class="profile-footer fade-in-ui">
+      <p class="mono">© <span id="footer-year"></span> <span id="footer-name">HOTAKE</span></p>
+    </footer>
+  </main>
+
+  <!-- Toast notification -->
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

@@ -1,0 +1,77 @@
+{
+  "name": "HOTAKE",
+  "nameSub": "a.k.a ifhito",
+  "title": "Software Engineer",
+  "avatar": "",
+  "card": {
+    "accentColor": "#ffd400",
+    "backHeading": "PROFILE & LINKS",
+    "backBio": "サウナ・バーガー・コーヒーと開発が好きです。"
+  },
+  "game": {
+    "flicksToTrigger": 3,
+    "durationSeconds": 30
+  },
+  "categories": [
+    {
+      "id": "hobby",
+      "icon": "hobby",
+      "label": "趣味",
+      "subLabel": "HOBBY",
+      "links": [
+        {
+          "icon": "sauna",
+          "label": "サウナイキタイ",
+          "handle": "sauna-ikitai.com",
+          "url": "https://sauna-ikitai.com/saunners/432219"
+        },
+        {
+          "icon": "burger",
+          "label": "burger-stack",
+          "handle": "burger-stack.com",
+          "url": "https://burger-stack.com/users/ba60a48c-95d7-463a-8ec3-5017717bb172"
+        },
+        {
+          "icon": "coffee",
+          "label": "coffee-collection",
+          "handle": "coffee-collections.uk",
+          "url": "https://coffee-collections.uk/users/9f8d6697-f8a8-4d3d-964f-691c2563eb9d"
+        }
+      ]
+    },
+    {
+      "id": "connect",
+      "icon": "connect",
+      "label": "コネクト",
+      "subLabel": "CONNECT",
+      "links": [
+        {
+          "icon": "x",
+          "label": "X",
+          "handle": "@ifhito",
+          "url": "https://x.com/ifhito"
+        }
+      ]
+    },
+    {
+      "id": "tech",
+      "icon": "tech",
+      "label": "テック",
+      "subLabel": "TECH",
+      "links": [
+        {
+          "icon": "github",
+          "label": "GitHub",
+          "handle": "@ifhito",
+          "url": "https://github.com/ifhito"
+        },
+        {
+          "icon": "zenn",
+          "label": "Zenn",
+          "handle": "@ifhito",
+          "url": "https://zenn.dev/ifhito"
+        }
+      ]
+    }
+  ]
+}

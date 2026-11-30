@@ -1,0 +1,58 @@
+name: Deploy Digital Meishi to GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain (wasm32)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Test, build & strip obfuscated WASM (100% Rust)
+        run: |
+          cargo test --manifest-path wasm-tools/Cargo.toml
+          cargo run --manifest-path wasm-tools/Cargo.toml --release -- build-assets profile.json wasm-core/src/assets.rs
+          cargo test --manifest-path wasm-core/Cargo.toml
+          cargo build --manifest-path wasm-core/Cargo.toml --target wasm32-unknown-unknown --release
+          cargo run --manifest-path wasm-tools/Cargo.toml --release -- strip wasm-core/target/wasm32-unknown-unknown/release/core.wasm core.wasm
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Assemble static site
+        run: |
+          mkdir -p _site
+          cp index.html loader.js core.wasm _site/
+          if [ -d assets ]; then cp -r assets _site/; fi
+          touch _site/.nojekyll
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./_site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

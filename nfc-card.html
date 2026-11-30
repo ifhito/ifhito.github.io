@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NFC名刺デザイン &amp; コンビニ印刷スタジオ</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./nfc-card.css" />
+</head>
+<body>
+  <!-- Screen Studio UI (hidden during @media print) -->
+  <div class="studio-app no-print">
+    <header class="studio-header">
+      <div class="header-brand">
+        <span class="brand-dot"></span>
+        <div>
+          <h1 class="brand-title">NFC MEISHI STUDIO</h1>
+          <p class="brand-sub">NFCカード貼付用 シンプル名刺デザイン &amp; コンビニ印刷データ作成</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button type="button" id="btn-reset-profile" class="btn-ghost btn-sm" title="profile.json の初期値に戻す">
+          初期値に戻す
+        </button>
+        <button type="button" id="btn-export-json" class="btn-ghost btn-sm" title="編集データをJSONで保存">
+          設定保存(JSON)
+        </button>
+        <label class="btn-ghost btn-sm file-label" title="保存したJSONを読み込む">
+          設定読込
+          <input type="file" id="input-import-json" accept=".json,application/json" hidden />
+        </label>
+      </div>
+    </header>
+
+    <main class="studio-main">
+      <!-- Left Column: Editor Controls -->
+      <section class="editor-panel" aria-label="名刺の編集パネル">
+        <div class="panel-tabs" role="tablist">
+          <button type="button" class="tab-btn is-active" data-tab="content" role="tab" aria-selected="true">
+            1. 記載する情報
+          </button>
+          <button type="button" class="tab-btn" data-tab="design" role="tab" aria-selected="false">
+            2. デザイン・配色
+          </button>
+          <button type="button" class="tab-btn" data-tab="print" role="tab" aria-selected="false">
+            3. コンビニ印刷設定
+          </button>
+        </div>
+
+        <!-- TAB 1: Personal Info & Content -->
+        <div class="tab-pane is-active" id="tab-content" role="tabpanel">
+          <div class="field-group">
+            <div class="group-header">
+              <h2>名前・肩書き</h2>
+              <span class="badge-note">空欄の項目は自動で詰めて非表示になります</span>
+            </div>
+
+            <div class="form-row two-col">
+              <label class="field">
+                <span class="field-label">本名（漢字・メイン表記）</span>
+                <input type="text" id="inp-real-name" placeholder="例：山田 太郎" />
+              </label>
+              <label class="field">
+                <span class="field-label">ローマ字表記</span>
+                <input type="text" id="inp-romaji" placeholder="例：Taro Yamada" />
+              </label>
+            </div>
+
+            <div class="form-row two-col">
+              <label class="field">
+                <span class="field-label">ハンドルネーム / ID</span>
+                <input type="text" id="inp-handle" placeholder="例：@hotake" />
+              </label>
+              <label class="field">
+                <span class="field-label">名前の主役バランス</span>
+                <select id="sel-name-priority">
+                  <option value="real-first">本名を大きく ＋ ハンドル併記</option>
+                  <option value="handle-first">ハンドルを大きく ＋ 本名併記</option>
+                  <option value="real-only">本名のみ（ハンドル非表示）</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="form-row two-col">
+              <label class="field">
+                <span class="field-label">肩書き・職種</span>
+                <input type="text" id="inp-title" placeholder="例：Software Engineer / Maker" />
+              </label>
+              <label class="field">
+                <span class="field-label">所属・拠点（任意）</span>
+                <input type="text" id="inp-org" placeholder="例：Tokyo, Japan" />
+              </label>
+            </div>
+
+            <label class="field">
+              <span class="field-label">一言メッセージ（任意・空欄で非表示）</span>
+              <input type="text" id="inp-tagline" placeholder="例：つくること・試すこと・遊ぶことが好きです。" />
+            </label>
+          </div>
+
+          <div class="field-group">
+            <div class="group-header">
+              <h2>連絡先・SNS（最大4行推奨）</h2>
+              <span class="badge-note">チェックONの行だけカードに表示されます</span>
+            </div>
+
+            <div id="contact-rows" class="contact-rows">
+              <!-- Generated dynamically by nfc-card.js -->
+            </div>
+          </div>
+
+          <div class="field-group">
+            <div class="group-header">
+              <h2>QRコード &amp; NFCマーク</h2>
+            </div>
+
+            <div class="toggle-grid">
+              <label class="check-card">
+                <input type="checkbox" id="chk-show-qr" checked />
+                <span>QRコードを表示</span>
+              </label>
+              <label class="check-card">
+                <input type="checkbox" id="chk-show-nfc" checked />
+                <span>NFCタッチマークを表示</span>
+              </label>
+            </div>
+
+            <div id="qr-settings-box" class="sub-fields">
+              <label class="field">
+                <span class="field-label">QRコードのリンク先URL（デジタル名刺やSNSのURL）</span>
+                <input type="url" id="inp-qr-url" placeholder="https://..." />
+              </label>
+              <div class="form-row two-col">
+                <label class="field">
+                  <span class="field-label">QR下のミニラベル</span>
+                  <input type="text" id="inp-qr-caption" placeholder="TAP OR SCAN" />
+                </label>
+                <label class="field">
+                  <span class="field-label">NFCバッジ表記</span>
+                  <input type="text" id="inp-nfc-label" placeholder="NFC" />
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: Design & Color -->
+        <div class="tab-pane" id="tab-design" role="tabpanel" hidden>
+          <div class="field-group">
+            <h2>レイアウトテンプレート</h2>
+            <div class="layout-cards" id="layout-selector">
+              <button type="button" class="layout-choice is-selected" data-layout="accent-line">
+                <span class="layout-thumb thumb-line"></span>
+                <span class="layout-name">Minimal Line</span>
+                <span class="layout-desc">左端の細いアクセントラインで引き締める王道シンプル</span>
+              </button>
+              <button type="button" class="layout-choice" data-layout="swiss-grid">
+                <span class="layout-thumb thumb-grid"></span>
+                <span class="layout-name">Swiss Hairline</span>
+                <span class="layout-desc">極細罫線で情報を整理した建築・エディトリアル風</span>
+              </button>
+              <button type="button" class="layout-choice" data-layout="quiet-air">
+                <span class="layout-thumb thumb-air"></span>
+                <span class="layout-name">Quiet Air</span>
+                <span class="layout-desc">装飾を削ぎ落とし余白と文字組だけで魅せるミニマル</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <h2>アクセントカラー</h2>
+            <div class="color-swatches" id="color-swatches">
+              <button type="button" class="swatch-btn is-selected" data-color="#d94f30" title="Vermilion (profile.json 同色)">
+                <span class="swatch-dot" style="background:#d94f30"></span>
+                <span>朱色 (既存統一)</span>
+              </button>
+              <button type="button" class="swatch-btn" data-color="#18181b" title="Sumi Ink">
+                <span class="swatch-dot" style="background:#18181b"></span>
+                <span>スミ黒 (モノトーン)</span>
+              </button>
+              <button type="button" class="swatch-btn" data-color="#1e3a5f" title="Deep Navy">
+                <span class="swatch-dot" style="background:#1e3a5f"></span>
+                <span>濃紺 (ネイビー)</span>
+              </button>
+              <button type="button" class="swatch-btn" data-color="#2b5442" title="Forest">
+                <span class="swatch-dot" style="background:#2b5442"></span>
+                <span>深緑 (フォレスト)</span>
+              </button>
+              <button type="button" class="swatch-btn" data-color="#0284c7" title="Cerulean">
+                <span class="swatch-dot" style="background:#0284c7"></span>
+                <span>ブルー</span>
+              </button>
+            </div>
+            <div class="form-row two-col" style="margin-top: 10px;">
+              <label class="field">
+                <span class="field-label">カスタムカラー</span>
+                <div class="color-picker-wrap">
+                  <input type="color" id="inp-accent-color" value="#d94f30" />
+                  <input type="text" id="inp-accent-hex" value="#d94f30" class="mono" maxlength="7" />
+                </div>
+              </label>
+              <label class="field">
+                <span class="field-label">背景色（コンビニ印刷は白推奨）</span>
+                <select id="sel-bg-tone">
+                  <option value="#ffffff">ピュアホワイト（切り口が最も綺麗・推奨）</option>
+                  <option value="#faf8f3">ウォームペーパー（ほんのり生成り）</option>
+                  <option value="#f4f5f7">クールグレー（ごく淡いグレー）</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <h2>フォント・文字サイズ微調整</h2>
+            <div class="form-row two-col">
+              <label class="field">
+                <span class="field-label">書体スタイル</span>
+                <select id="sel-font-style">
+                  <option value="sans">モダンゴシック（Inter + Noto Sans JP）</option>
+                  <option value="clean-mono">テック・モノスペース混植</option>
+                </select>
+              </label>
+              <label class="field">
+                <span class="field-label">文字サイズ倍率 (<span id="lbl-font-scale">100%</span>)</span>
+                <input type="range" id="rng-font-scale" min="85" max="115" step="1" value="100" />
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: Konbini & NFC Print Settings -->
+        <div class="tab-pane" id="tab-print" role="tabpanel" hidden>
+          <div class="field-group">
+            <h2>NFCカード貼り付けサイズ設計</h2>
+            <p class="help-text">
+              一般的なNFCカード（クレジットカード規格）は <strong>85.6 × 54.0 mm（角丸 R3.18mm）</strong> です。普通の名刺（91×55mm）で作ると横が5.4mmはみ出すため、専用サイズで出力します。
+            </p>
+            <label class="field">
+              <span class="field-label">仕上がりカットサイズ</span>
+              <select id="sel-card-size">
+                <option value="nfc-inset">NFCカード 内貼り推奨：83.6 × 52.0 mm / 角丸R2.5mm（周囲1mm内側で剥がれにくい！）</option>
+                <option value="nfc-exact">NFCカード 原寸ジャスト：85.6 × 54.0 mm / 角丸R3.18mm</option>
+                <option value="meishi">一般名刺サイズ：91.0 × 55.0 mm / 角丸なし</option>
+              </select>
+            </label>
+            <label class="check-card" style="margin-top: 8px;">
+              <input type="checkbox" id="chk-cut-border" checked />
+              <span>切り取りガイド線（極細の角丸枠＋四隅トンボ）を入れる</span>
+            </label>
+          </div>
+
+          <div class="field-group">
+            <h2>コンビニ「シール紙プリント」倍率補正</h2>
+            <div class="callout-box">
+              <strong>💡 ファミマ・ローソン（シャープ製マルチコピー機）の重要ポイント</strong>
+              <p>
+                コンビニのシール紙（L判・2L判）は写真プリント扱いのため、「フチあり」を選ぶと約93%に自動縮小され、「フチなし」を選ぶと約103.5%に自動拡大されます。<br />
+                一番失敗しないのは、<strong>2L判シール紙（300円）に「2サイズ同時配置」して「フチあり」で印刷する方法</strong>です！
+              </p>
+            </div>
+
+            <label class="field">
+              <span class="field-label">2L判シール紙（127×178mm）の配置モード</span>
+              <select id="sel-2l-mode">
+                <option value="dual-safe">【初回おすすめ】失敗防止2サイズ配置（上：フチあり逆算107.5% ／ 下：微調整104%）</option>
+                <option value="same-fuchiari">同サイズ2枚（コピー機で「フチあり」選択用・107.5%逆算補正）</option>
+                <option value="same-100">同サイズ2枚（補正なし 等倍100%）</option>
+                <option value="same-fuchinashi">同サイズ2枚（コピー機で「フチなし」選択用・96.5%逆算補正）</option>
+              </select>
+            </label>
+
+            <label class="field">
+              <span class="field-label">手動スケール微調整（必要な場合のみ：<span id="lbl-custom-scale">100.0%</span>）</span>
+              <input type="range" id="rng-custom-scale" min="92" max="112" step="0.5" value="100" />
+            </label>
+          </div>
+
+          <div class="field-group">
+            <h2>コンビニでの印刷手順メモ</h2>
+            <ol class="steps-guide">
+              <li>
+                <strong>シール紙で印刷する場合（のり不要・一番手軽！）</strong><br />
+                右のボタンから「2L判シール紙用PNG」をスマホに保存 → アプリ『ファミマネットワークプリント』または『PrintSmash』で登録 → ファミマ/ローソンのマルチコピー機で<strong>「シール紙」→「2L判」→「フチあり（全体を印刷）」</strong>を選択してプリント（300円）。
+              </li>
+              <li>
+                <strong>セブン等すべてのコンビニで完全原寸テスト・普通紙印刷する場合</strong><br />
+                「A4原寸シート印刷 / PDF保存」を押し、PDF保存してネットプリント等で<strong>A4文書プリント（「ちょっと小さめ」はOFF）</strong>。まず白黒10円でサイズ確認するのにも最適です！
+              </li>
+              <li>
+                <strong>きれいに貼るコツ</strong><br />
+                定規とカッターで直線を切り、角はハサミまたは100均・文具店の「コーナーカッター（R3mm）」で丸く抜くと市販品のように仕上がります。
+              </li>
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: Sticky Live Preview & Export Actions -->
+      <section class="preview-panel" aria-label="プレビューと出力">
+        <div class="preview-card-shell">
+          <div class="preview-toolbar">
+            <div class="view-pills" role="group" aria-label="プレビュー切替">
+              <button type="button" class="pill-btn is-active" data-preview="nfc-mockup">
+                NFCカード貼付イメージ
+              </button>
+              <button type="button" class="pill-btn" data-preview="sheet-2l">
+                コンビニ2Lシール紙イメージ
+              </button>
+              <button type="button" class="pill-btn" data-preview="sheet-a4">
+                A4・8面シートイメージ
+              </button>
+            </div>
+            <span class="size-readout mono" id="size-readout">83.6 × 52.0 mm</span>
+          </div>
+
+          <!-- Canvas Preview Stage -->
+          <div class="canvas-stage" id="canvas-stage">
+            <canvas id="preview-canvas"></canvas>
+          </div>
+
+          <p class="preview-caption" id="preview-caption">
+            外側のグレー枠＝実際のNFCカード（85.6×54.0mm）／ 内側＝印刷シール（周囲1mmマージンで剥がれ防止）
+          </p>
+
+          <!-- Download / Print Buttons -->
+          <div class="export-actions">
+            <button type="button" id="btn-dl-2l" class="btn-export btn-export-primary">
+              <span class="btn-main-text">🏪 2L判シール紙用 PNGを保存（2枚付・350dpi）</span>
+              <span class="btn-sub-text">ファミマ・ローソンのシールプリント推奨（127×178mm）</span>
+            </button>
+
+            <div class="export-secondary-grid">
+              <button type="button" id="btn-dl-l" class="btn-export btn-export-secondary">
+                <span class="btn-main-text">🏷️ L判シール紙用 PNG（1枚）</span>
+                <span class="btn-sub-text">89×127mm・フチあり用補正</span>
+              </button>
+
+              <button type="button" id="btn-print-a4" class="btn-export btn-export-secondary">
+                <span class="btn-main-text">🖨️ A4原寸シート印刷 / PDF保存</span>
+                <span class="btn-sub-text">全コンビニ対応・8面トンボ付</span>
+              </button>
+
+              <button type="button" id="btn-dl-single" class="btn-export btn-export-secondary">
+                <span class="btn-main-text">🖼️ カード単体 高画質PNG</span>
+                <span class="btn-sub-text">600dpi・アプリ入稿や確認用</span>
+              </button>
+
+              <button type="button" id="btn-dl-a4-png" class="btn-export btn-export-secondary">
+                <span class="btn-main-text">📄 A4シート PNG画像保存</span>
+                <span class="btn-sub-text">350dpi・画像として保存</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Dedicated Exact-Scale A4 Print Sheet (Only shown in @media print) -->
+  <div id="print-sheet-container" class="print-only" aria-hidden="true">
+    <img id="print-sheet-img" alt="A4 Print Sheet" />
+  </div>
+
+  <div id="studio-toast" class="studio-toast no-print" role="status" aria-live="polite" hidden></div>
+
+  <script src="./nfc-card.js"></script>
+</body>
+</html>
