@@ -260,7 +260,7 @@
           break;
         }
         case 23: {
-          const cx = c[i++], yBot = c[i++], bf = c[i++], px = c[i++], sw = c[i++], gold = c[i++] > 0.5;
+          const cx = c[i++], yBot = c[i++], bf = c[i++], px = c[i++], sw = c[i++], styleKind = c[i++];
           const so = c[i++] | 0, sn = c[i++] | 0;
           const txt = D.decode(sb.subarray(so, so + sn));
           X.font = `800 ${bf}px ${FAMS[1]}`;
@@ -270,7 +270,7 @@
           const bh = bf * 1.5;
           const bx = cx - bw * 0.5;
           const by = yBot - bh;
-          X.fillStyle = gold ? '#ffd400' : '#ffffff';
+          X.fillStyle = styleKind > 1.5 ? '#22c55e' : styleKind > 0.5 ? '#ffd400' : '#ffffff';
           X.strokeStyle = '#111111';
           X.lineWidth = sw;
           rRect(X, bx, by, bw, bh, bh * 0.5);

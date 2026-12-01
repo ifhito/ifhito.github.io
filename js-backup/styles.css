@@ -855,6 +855,11 @@ body.game-mode #game-hud {
 .hud-value {
   font-size: clamp(0.92rem, 3.2vw, 1.12rem);
   font-weight: 700;
+  transition: color 0.18s ease;
+}
+
+.hud-value.is-low {
+  color: #ff6b6b;
 }
 
 .hud-combo {
@@ -1095,6 +1100,89 @@ body.game-mode #game-hud {
   padding: 9px 18px;
   border-radius: 999px;
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+}
+
+.hud-cards-box {
+  position: fixed;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(20px, env(safe-area-inset-bottom));
+  z-index: 42;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  background: rgba(18, 18, 23, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1.5px solid rgba(255, 255, 255, 0.18);
+  border-radius: 18px;
+  padding: 13px 20px;
+  color: #ffffff;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.38);
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity 0.4s ease, transform 0.4s ease, border-color 0.2s ease;
+}
+
+body.game-mode .hud-cards-box {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.hud-cards-box.is-low {
+  border-color: rgba(255, 107, 107, 0.75);
+}
+
+.hud-mini-card {
+  position: relative;
+  width: 36px;
+  height: 23px;
+  background: var(--accent);
+  border-radius: 0;
+  box-shadow: 4px -4px 0 #18181b, 6px -6px 0 rgba(255, 212, 0, 0.88);
+  flex-shrink: 0;
+}
+
+.hud-mini-card::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  background: #111111;
+}
+
+.hud-cards-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.05;
+  gap: 3px;
+}
+
+.hud-cards-meta .hud-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.hud-cards-num {
+  font-size: clamp(1.85rem, 5.2vw, 2.3rem);
+  font-weight: 900;
+  color: #ffffff;
+  transition: color 0.18s ease;
+}
+
+.hud-cards-box.is-low .hud-cards-num {
+  color: #ff6b6b;
+}
+
+.hud-cards-unit {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.76);
+  margin-left: 3px;
 }
 
 @media (max-width: 400px) {

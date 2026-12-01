@@ -235,7 +235,16 @@ const EL_RES_HITS: i32 = 28;
 const EL_RES_MAX_COMBO: i32 = 29;
 const EL_RES_BEST: i32 = 30;
 const EL_BTN_SOUND_PROF: i32 = 34;
+const EL_HUD_CARDS: i32 = 35;
+const EL_HUD_CARDS_BOX: i32 = 36;
+const EL_HUD_CARDS_UNIT: i32 = 37;
 const EL_BODY: i32 = 99;
+
+const INITIAL_CARDS: i32 = 15;
+const MAX_CARDS: i32 = 25;
+const REFILL_BOX_GAIN: i32 = 8;
+const EMERGENCY_RELOAD_SECS: f32 = 2.0;
+const EMERGENCY_RELOAD_GAIN: i32 = 8;
 
 // Canvas Command Opcodes
 const OP_SAVE: f32 = 1.0;
@@ -362,72 +371,110 @@ struct RankSpec {
     id: u8,
     pts: i32,
     time_bonus: f32,
+    card_bonus: i32,
     hw: f32,
     hh: f32,
     move_amp: f32,
     move_speed: f32,
+    vert_amp: f32,
+    vert_speed: f32,
     max_life: f32,
 }
 
-const RANKS: [RankSpec; 5] = [
+const RANKS: [RankSpec; 6] = [
+    // 0: ヒラ
     RankSpec {
         id: 0,
-        pts: 100,
+        pts: 40,
         time_bonus: 0.0,
+        card_bonus: 0,
         hw: 0.45,
         hh: 0.74,
-        move_amp: 0.42,
-        move_speed: 0.85,
-        max_life: 12.0,
+        move_amp: 0.38,
+        move_speed: 0.82,
+        vert_amp: 0.20,
+        vert_speed: 1.05,
+        max_life: 11.5,
     },
+    // 1: 係長
     RankSpec {
         id: 1,
-        pts: 250,
+        pts: 90,
         time_bonus: 0.0,
-        hw: 0.43,
+        card_bonus: 0,
+        hw: 0.44,
         hh: 0.72,
-        move_amp: 0.85,
-        move_speed: 1.15,
+        move_amp: 0.56,
+        move_speed: 1.02,
+        vert_amp: 0.26,
+        vert_speed: 1.25,
         max_life: 10.8,
     },
+    // 2: 課長
     RankSpec {
         id: 2,
-        pts: 500,
-        time_bonus: 1.0,
-        hw: 0.41,
-        hh: 0.69,
-        move_amp: 1.18,
-        move_speed: 1.48,
-        max_life: 9.5,
+        pts: 180,
+        time_bonus: 0.0,
+        card_bonus: 0,
+        hw: 0.42,
+        hh: 0.70,
+        move_amp: 0.92,
+        move_speed: 1.30,
+        vert_amp: 0.32,
+        vert_speed: 1.52,
+        max_life: 9.8,
     },
+    // 3: 部長
     RankSpec {
         id: 3,
-        pts: 850,
-        time_bonus: 2.0,
+        pts: 350,
+        time_bonus: 0.5,
+        card_bonus: 0,
         hw: 0.39,
         hh: 0.66,
-        move_amp: 1.42,
-        move_speed: 1.85,
-        max_life: 8.2,
+        move_amp: 1.25,
+        move_speed: 1.62,
+        vert_amp: 0.38,
+        vert_speed: 1.82,
+        max_life: 8.5,
     },
+    // 4: 専務
     RankSpec {
         id: 4,
-        pts: 1500,
-        time_bonus: 3.0,
-        hw: 0.37,
-        hh: 0.64,
-        move_amp: 1.68,
-        move_speed: 2.25,
-        max_life: 7.2,
+        pts: 650,
+        time_bonus: 1.0,
+        card_bonus: 1,
+        hw: 0.36,
+        hh: 0.62,
+        move_amp: 1.52,
+        move_speed: 2.02,
+        vert_amp: 0.45,
+        vert_speed: 2.18,
+        max_life: 6.8,
+    },
+    // 5: 社長 (Rare, compact, agile VIP target!)
+    RankSpec {
+        id: 5,
+        pts: 1200,
+        time_bonus: 1.5,
+        card_bonus: 2,
+        hw: 0.33,
+        hh: 0.58,
+        move_amp: 1.82,
+        move_speed: 2.55,
+        vert_amp: 0.54,
+        vert_speed: 2.65,
+        max_life: 5.4,
     },
 ];
 
 fn rank_title(id: u8) -> String {
     match id {
-        0 => dec(&E_RK_KAKARI.0, E_RK_KAKARI.1),
-        1 => dec(&E_RK_KACHO.0, E_RK_KACHO.1),
-        2 => dec(&E_RK_BUCHO.0, E_RK_BUCHO.1),
-        3 => dec(&E_RK_SENMU.0, E_RK_SENMU.1),
+        0 => dec(&E_RK_HIRA.0, E_RK_HIRA.1),
+        1 => dec(&E_RK_KAKARI.0, E_RK_KAKARI.1),
+        2 => dec(&E_RK_KACHO.0, E_RK_KACHO.1),
+        3 => dec(&E_RK_BUCHO.0, E_RK_BUCHO.1),
+        4 => dec(&E_RK_SENMU.0, E_RK_SENMU.1),
         _ => dec(&E_RK_SHACHO.0, E_RK_SHACHO.1),
     }
 }
@@ -486,6 +533,7 @@ struct StuckCard {
 struct Target {
     spec: RankSpec,
     base_x: f32,
+    base_y: f32,
     x: f32,
     y: f32,
     z: f32,
@@ -494,6 +542,9 @@ struct Target {
     phase: f32,
     move_amp: f32,
     move_speed: f32,
+    vert_phase: f32,
+    vert_amp: f32,
+    vert_speed: f32,
     age: f32,
     max_life: f32,
     recoil_z: f32,
@@ -504,6 +555,22 @@ struct Target {
     retiring: bool,
     retire_anim: f32,
     stuck_cards: Vec<StuckCard>,
+}
+
+struct SupplyItem {
+    base_x: f32,
+    base_y: f32,
+    x: f32,
+    y: f32,
+    z: f32,
+    hw: f32,
+    hh: f32,
+    phase_x: f32,
+    phase_y: f32,
+    speed_x: f32,
+    speed_y: f32,
+    age: f32,
+    max_life: f32,
 }
 
 struct FlyingCard {
@@ -538,7 +605,7 @@ struct Popup {
     y: f32,
     z: f32,
     text: String,
-    is_gold: bool,
+    color_kind: u8, // 0: white, 1: gold, 2: emerald
     life: f32,
     max_life: f32,
 }
@@ -598,6 +665,9 @@ struct App {
     running: bool,
     last_frame_ms: f64,
     time_left: f32,
+    cards_left: i32,
+    reload_timer: f32,
+    supply_timer: f32,
     score: i32,
     best_score: i32,
     combo: i32,
@@ -611,6 +681,7 @@ struct App {
 
     cards: Vec<FlyingCard>,
     targets: Vec<Target>,
+    supplies: Vec<SupplyItem>,
     particles: Vec<Particle>,
     popups: Vec<Popup>,
     draw_buf: DrawBuf,
@@ -624,6 +695,7 @@ struct App {
     cls_open: String,
     cls_act: String,
     cls_vis: String,
+    cls_low: String,
 }
 
 impl App {
@@ -643,6 +715,9 @@ impl App {
             running: false,
             last_frame_ms: 0.0,
             time_left: DEFAULT_DURATION,
+            cards_left: INITIAL_CARDS,
+            reload_timer: 0.0,
+            supply_timer: 4.5,
             score: 0,
             best_score: best,
             combo: 0,
@@ -655,6 +730,7 @@ impl App {
             height: 1.0,
             cards: Vec::new(),
             targets: Vec::new(),
+            supplies: Vec::new(),
             particles: Vec::new(),
             popups: Vec::new(),
             draw_buf: DrawBuf::new(),
@@ -666,6 +742,7 @@ impl App {
             cls_open: dec(&E_CLS_OPEN.0, E_CLS_OPEN.1),
             cls_act: dec(&E_CLS_ACT.0, E_CLS_ACT.1),
             cls_vis: dec(&E_CLS_VIS.0, E_CLS_VIS.1),
+            cls_low: dec(&E_CLS_LOW.0, E_CLS_LOW.1),
         }
     }
 
@@ -894,6 +971,7 @@ impl App {
 
         host_transform(EL_STAGE, "");
         host_transform(EL_CARD, "");
+        host_opacity(EL_CARD, "");
         host_cls_rem(EL_BODY, &self.cls_mode);
 
         // Unmount secret overlay HTML after fade-out completes
@@ -913,24 +991,30 @@ impl App {
         self.resize_canvas();
         self.endless_mode = endless;
         self.time_left = DEFAULT_DURATION;
+        self.cards_left = INITIAL_CARDS;
+        self.reload_timer = 0.0;
+        self.supply_timer = 4.2;
         self.score = 0;
         self.combo = 0;
         self.max_combo = 0;
         self.hits = 0;
         self.cards.clear();
         self.targets.clear();
+        self.supplies.clear();
         self.particles.clear();
         self.popups.clear();
         self.spawn_timer = 0.0;
         self.camera_lerp = 0.0;
         self.result_open = false;
+        host_opacity(EL_CARD, "");
         if self.overlay_mounted {
             host_hidden(EL_RESULT, true);
         }
 
-        self.spawn_target(Some(0), Some(-1.45), Some(5.5));
-        self.spawn_target(Some(1), Some(1.45), Some(6.8));
-        self.spawn_target(Some(2), Some(0.0), Some(8.6));
+        // Welcoming wave: Hira (40pt), Kakari (100pt), Kacho (250pt)
+        self.spawn_target(Some(0), Some(-1.45), Some(5.4));
+        self.spawn_target(Some(1), Some(1.45), Some(6.7));
+        self.spawn_target(Some(2), Some(0.0), Some(8.4));
 
         self.update_hud();
 
@@ -946,24 +1030,26 @@ impl App {
             Some(id) => id,
             None => {
                 let roll = self.rng.f32();
-                if roll < 0.13 {
-                    4
+                if roll < 0.055 {
+                    5 // 社長 (5.5% rare!)
+                } else if roll < 0.145 {
+                    4 // 専務 (9%)
                 } else if roll < 0.30 {
-                    3
-                } else if roll < 0.54 {
-                    2
-                } else if roll < 0.80 {
-                    1
+                    3 // 部長 (15.5%)
+                } else if roll < 0.52 {
+                    2 // 課長 (22%)
+                } else if roll < 0.76 {
+                    1 // 係長 (24%)
                 } else {
-                    0
+                    0 // ヒラ (24%)
                 }
             }
         };
-        let spec = RANKS[(r_id as usize).min(4)];
-        let depth_min = if r_id == 4 {
-            7.2
-        } else if r_id == 3 {
-            6.4
+        let spec = RANKS[(r_id as usize).min(5)];
+        let depth_min = if r_id == 5 {
+            8.2
+        } else if r_id == 4 {
+            7.0
         } else {
             5.0
         };
@@ -977,10 +1063,9 @@ impl App {
             None => (self.rng.f32() * 2.0 - 1.0) * max_spread,
         };
 
-        let pole_height = 0.30;
-        let base_y = spec.hh + pole_height;
+        let base_y = spec.hh + 0.32 + spec.vert_amp * 0.85 + self.rng.f32() * 0.22;
         let move_amp = if forced_x.is_some() && forced_rank == Some(0) {
-            0.25
+            0.24
         } else {
             spec.move_amp
         };
@@ -988,6 +1073,7 @@ impl App {
         self.targets.push(Target {
             spec,
             base_x,
+            base_y,
             x: base_x,
             y: base_y,
             z,
@@ -996,6 +1082,9 @@ impl App {
             phase: self.rng.f32() * std::f32::consts::PI * 2.0,
             move_amp,
             move_speed: spec.move_speed,
+            vert_phase: self.rng.f32() * std::f32::consts::PI * 2.0,
+            vert_amp: spec.vert_amp,
+            vert_speed: spec.vert_speed,
             age: 0.0,
             max_life: spec.max_life,
             recoil_z: 0.0,
@@ -1009,23 +1098,68 @@ impl App {
         });
     }
 
-    fn compute_launch_vel(dx: f32, upward_dy: f32, speed: f32) -> (f32, f32, f32) {
-        let norm_up = upward_dy.max(30.0);
-        let lateral_ratio = clampf(dx / norm_up, -1.15, 1.15);
-        let power = clampf((speed - 0.18) / 1.4, 0.0, 1.0);
-
-        let vz = 13.5 + power * 7.5;
-        let vx_world = lateral_ratio * vz * 0.44;
-        let elev_boost = (upward_dy / 240.0).min(1.1);
-        let vy_world = 1.18 + elev_boost * 0.84 + power * 0.2;
-        (vx_world, vy_world, vz)
+    fn spawn_supply(&mut self, forced_x: Option<f32>, forced_y: Option<f32>, forced_z: Option<f32>) {
+        let z = match forced_z {
+            Some(fz) => fz,
+            None => 5.2 + self.rng.f32() * 2.8,
+        };
+        let spread = (1.0 + z * 0.14).min(2.1);
+        let base_x = match forced_x {
+            Some(fx) => fx,
+            None => (self.rng.f32() * 2.0 - 1.0) * spread,
+        };
+        let base_y = match forced_y {
+            Some(fy) => fy,
+            None => 1.32 + self.rng.f32() * 0.42,
+        };
+        self.supplies.push(SupplyItem {
+            base_x,
+            base_y,
+            x: base_x,
+            y: base_y,
+            z,
+            hw: 0.38,
+            hh: 0.26,
+            phase_x: self.rng.f32() * std::f32::consts::PI * 2.0,
+            phase_y: self.rng.f32() * std::f32::consts::PI * 2.0,
+            speed_x: 1.05 + self.rng.f32() * 0.45,
+            speed_y: 2.0 + self.rng.f32() * 0.55,
+            age: 0.0,
+            max_life: 9.5,
+        });
     }
 
-    fn throw_card(&mut self, dx: f32, upward_dy: f32, speed: f32) {
-        if !self.running || self.result_open {
-            return;
+    fn aim_ref_spans(&self) -> (f32, f32) {
+        let span_x = (self.width.min(self.height) * 0.32).max(110.0);
+        let span_y = clampf(self.height * 0.32, 180.0, 290.0);
+        (span_x, span_y)
+    }
+
+    fn compute_launch_vel(&self, dx: f32, upward_dy: f32, speed: f32) -> (f32, f32, f32) {
+        let (span_x, span_y) = self.aim_ref_spans();
+        // Independent X (left/right) and Y (low/mid/high elevation) aim!
+        let lat = clampf(dx / span_x, -1.25, 1.25);
+        let elev = clampf((upward_dy - 22.0) / span_y, 0.0, 1.15);
+
+        // Subtle speed zip scales (vx, vy, vz) together so trajectory stays on the exact preview arc
+        let zip = 1.0 + clampf((speed - 0.5) * 0.12, 0.0, 0.14);
+        let base_vz = 17.8;
+        let base_vx = lat * 7.8;
+        // elev = 0.0 -> low shot (~0.55m), elev = 0.4 -> chest (~1.4m), elev = 1.0 -> high headshot (~2.7m+)
+        let base_vy = -0.32 + elev * 6.45;
+
+        (base_vx * zip, base_vy * zip, base_vz * zip)
+    }
+
+    fn throw_card(&mut self, dx: f32, upward_dy: f32, speed: f32) -> bool {
+        if !self.running || self.result_open || self.cards_left <= 0 {
+            return false;
         }
-        let (vx, vy, vz) = Self::compute_launch_vel(dx, upward_dy, speed);
+        self.cards_left -= 1;
+        if self.cards_left == 0 {
+            self.reload_timer = EMERGENCY_RELOAD_SECS;
+        }
+        let (vx, vy, vz) = self.compute_launch_vel(dx, upward_dy, speed);
         let spin_dir = if dx >= 0.0 { 1.0 } else { -1.0 };
         self.cards.push(FlyingCard {
             x: 0.0,
@@ -1041,6 +1175,8 @@ impl App {
             spin_speed: spin_dir * (18.0 + speed * 8.0),
             trail: Vec::with_capacity(7),
         });
+        self.update_hud();
+        true
     }
 
     fn save_best(&mut self, val: i32) {
@@ -1056,6 +1192,22 @@ impl App {
         }
         host_text(EL_HUD_SCORE, &format!("{}", self.score));
         host_text(EL_HUD_BEST, &format!("{}", self.best_score));
+        if self.cards_left <= 0 {
+            let em = dec(&E_EMPTY_HUD.0, E_EMPTY_HUD.1);
+            host_text(EL_HUD_CARDS, &em);
+            host_text(EL_HUD_CARDS_UNIT, "");
+        } else {
+            let unit = dec(&E_HITS_UNIT.0, E_HITS_UNIT.1);
+            host_text(EL_HUD_CARDS, &format!("{}", self.cards_left));
+            host_text(EL_HUD_CARDS_UNIT, &unit);
+        }
+        if self.cards_left <= 4 {
+            host_cls_add(EL_HUD_CARDS, &self.cls_low);
+            host_cls_add(EL_HUD_CARDS_BOX, &self.cls_low);
+        } else {
+            host_cls_rem(EL_HUD_CARDS, &self.cls_low);
+            host_cls_rem(EL_HUD_CARDS_BOX, &self.cls_low);
+        }
         if self.endless_mode {
             let f = dec(&E_FREE.0, E_FREE.1);
             host_text(EL_HUD_TIME, &f);
@@ -1076,11 +1228,11 @@ impl App {
         self.update_hud();
         self.result_open = true;
 
-        let (rk, title) = if self.score >= 5500 {
+        let (rk, title) = if self.score >= 12000 {
             ("S", dec(&E_RES_S.0, E_RES_S.1))
-        } else if self.score >= 3200 {
+        } else if self.score >= 7500 {
             ("A", dec(&E_RES_A.0, E_RES_A.1))
-        } else if self.score >= 1500 {
+        } else if self.score >= 3800 {
             ("B", dec(&E_RES_B.0, E_RES_B.1))
         } else {
             ("C", dec(&E_RES_C.0, E_RES_C.1))
@@ -1141,15 +1293,55 @@ impl App {
         }
 
         if !self.result_open {
+            // Emergency reload when out of cards
+            if self.cards_left <= 0 {
+                self.reload_timer -= dt;
+                if self.reload_timer <= 0.0 {
+                    self.cards_left = EMERGENCY_RELOAD_GAIN;
+                    self.reload_timer = 0.0;
+                    self.combo = 0;
+                    self.respawn_hand_card();
+                }
+            }
+
             self.spawn_timer -= dt;
             let active_cnt = self.targets.iter().filter(|t| !t.retiring).count();
             if active_cnt < 3 || (self.spawn_timer <= 0.0 && active_cnt < 5) {
                 self.spawn_target(None, None, None);
                 self.spawn_timer = 1.05;
             }
+
+            // Spawn floating 3D Meishi Supply Box (faster when low on cards!)
+            if self.cards_left <= 6 && self.supplies.is_empty() && self.supply_timer > 0.85 {
+                self.supply_timer = 0.85;
+            }
+            self.supply_timer -= dt;
+            if self.supply_timer <= 0.0 && self.supplies.len() < 2 {
+                self.spawn_supply(None, None, None);
+                self.supply_timer = if self.cards_left <= 8 { 4.2 } else { 6.8 };
+            }
         }
 
-        // Update targets
+        // Update floating supply boxes (horizontal + vertical bobbing)
+        let mut si = self.supplies.len();
+        while si > 0 {
+            si -= 1;
+            let s = &mut self.supplies[si];
+            s.age += dt;
+            if s.age >= s.max_life {
+                self.supplies.remove(si);
+                continue;
+            }
+            let max_bx = (1.05 + s.z * 0.16).min(2.3);
+            s.x = clampf(
+                s.base_x + (s.age * s.speed_x + s.phase_x).sin() * 0.65,
+                -max_bx,
+                max_bx,
+            );
+            s.y = (s.base_y + (s.age * s.speed_y + s.phase_y).sin() * 0.32).max(0.55);
+        }
+
+        // Update targets (horizontal + vertical movement + recoil)
         let mut ti = self.targets.len();
         while ti > 0 {
             ti -= 1;
@@ -1186,6 +1378,8 @@ impl App {
                     -max_bound,
                     max_bound,
                 );
+                let min_y = t.hh + 0.14;
+                t.y = (t.base_y + (t.age * t.vert_speed + t.vert_phase).sin() * t.vert_amp).max(min_y);
 
                 if t.age >= t.max_life {
                     t.retiring = true;
@@ -1202,12 +1396,12 @@ impl App {
             }
         }
 
-        // Update flying cards & swept collision
+        // Update flying cards & swept collision (targets + supply boxes)
         let gravity = 4.6;
         let mut ci = self.cards.len();
         while ci > 0 {
             ci -= 1;
-            let (card_vx, card_vy, card_vz, hit_info, missed);
+            let (card_vx, card_vy, card_vz, hit_target, hit_supply, missed);
             {
                 let c = &mut self.cards[ci];
                 c.prev_x = c.x;
@@ -1228,7 +1422,7 @@ impl App {
                 card_vy = c.vy;
                 card_vz = c.vz;
 
-                let mut best: Option<(usize, f32, f32, f32, bool, f32)> = None;
+                let mut best_t: Option<(usize, f32, f32, f32, bool, f32)> = None;
                 for (j, t) in self.targets.iter().enumerate() {
                     if t.retiring {
                         continue;
@@ -1246,22 +1440,69 @@ impl App {
                             let profile_hw = t.hw * silhouette_half_width_norm(clamped_u);
                             let is_head = u <= 0.21;
                             if dx.abs() <= profile_hw + 0.095 {
-                                let take = match best {
+                                let take = match best_t {
                                     None => true,
                                     Some((_, _, _, _, _, bf)) => frac < bf,
                                 };
                                 if take {
-                                    best = Some((j, dx, dy, clamped_u, is_head, frac));
+                                    best_t = Some((j, dx, dy, clamped_u, is_head, frac));
                                 }
                             }
                         }
                     }
                 }
-                hit_info = best;
+
+                let mut best_s: Option<(usize, f32)> = None;
+                for (j, s) in self.supplies.iter().enumerate() {
+                    if c.prev_z <= s.z && c.z >= s.z {
+                        let frac = (s.z - c.prev_z) / (c.z - c.prev_z).max(0.0001);
+                        let ix = c.prev_x + (c.x - c.prev_x) * frac;
+                        let iy = c.prev_y + (c.y - c.prev_y) * frac;
+                        if (ix - s.x).abs() <= s.hw + 0.14 && (iy - s.y).abs() <= s.hh + 0.14 {
+                            let take = match best_s {
+                                None => true,
+                                Some((_, bf)) => frac < bf,
+                            };
+                            if take {
+                                best_s = Some((j, frac));
+                            }
+                        }
+                    }
+                }
+
+                match (best_t, best_s) {
+                    (Some(bt), Some(bs)) => {
+                        if bs.1 <= bt.5 {
+                            hit_supply = Some(bs.0);
+                            hit_target = None;
+                        } else {
+                            hit_supply = None;
+                            hit_target = Some(bt);
+                        }
+                    }
+                    (Some(bt), None) => {
+                        hit_target = Some(bt);
+                        hit_supply = None;
+                    }
+                    (None, Some(bs)) => {
+                        hit_target = None;
+                        hit_supply = Some(bs.0);
+                    }
+                    (None, None) => {
+                        hit_target = None;
+                        hit_supply = None;
+                    }
+                }
                 missed = c.y <= 0.0 || c.z > 17.5;
             }
 
-            if let Some((t_idx, dx, dy, u_norm, is_head, _)) = hit_info {
+            if let Some(s_idx) = hit_supply {
+                self.on_supply_hit(s_idx);
+                self.cards.remove(ci);
+                continue;
+            }
+
+            if let Some((t_idx, dx, dy, u_norm, is_head, _)) = hit_target {
                 self.on_card_hit(card_vx, card_vy, card_vz, t_idx, dx, dy, u_norm, is_head);
                 self.cards.remove(ci);
                 continue;
@@ -1307,6 +1548,57 @@ impl App {
         self.render_canvas();
     }
 
+    fn on_supply_hit(&mut self, s_idx: usize) {
+        let s = self.supplies.remove(s_idx);
+        let was_empty = self.cards_left <= 0;
+        self.cards_left = (self.cards_left + REFILL_BOX_GAIN).min(MAX_CARDS);
+        self.reload_timer = 0.0;
+        if was_empty {
+            self.respawn_hand_card();
+        }
+        self.score += 50;
+        let sc_now = self.score;
+        self.save_best(sc_now);
+
+        unsafe { _a(3, 0.0, 0) };
+
+        for k in 0..16 {
+            let ang = (std::f32::consts::PI * 2.0 * (k as f32)) / 16.0 + self.rng.f32() * 0.3;
+            let spd = 1.2 + self.rng.f32() * 2.4;
+            let vz_r = -1.0 - self.rng.f32() * 1.4;
+            let life_r = 0.45 + self.rng.f32() * 0.25;
+            let ck = if k % 2 == 0 {
+                3 // emerald
+            } else if k % 4 == 1 {
+                1 // yellow
+            } else {
+                2 // white
+            };
+            self.particles.push(Particle {
+                x: s.x,
+                y: s.y,
+                z: s.z - 0.05,
+                vx: ang.cos() * spd,
+                vy: ang.sin() * spd + 0.9,
+                vz: vz_r,
+                color_kind: ck,
+                life: life_r,
+                max_life: 0.68,
+            });
+        }
+
+        let msg = dec(&E_HIT_REFILL.0, E_HIT_REFILL.1);
+        self.popups.push(Popup {
+            x: s.x,
+            y: s.y + s.hh + 0.24,
+            z: s.z,
+            text: msg,
+            color_kind: 2,
+            life: 1.15,
+            max_life: 1.15,
+        });
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn on_card_hit(
         &mut self,
@@ -1327,20 +1619,20 @@ impl App {
 
         let spec = self.targets[t_idx].spec;
         let shot_bonus = if is_headshot { 1.4 } else { 1.0 };
-        let combo_mult = 1.0 + ((self.combo - 1).min(8) as f32) * 0.2;
+        let combo_mult = 1.0 + ((self.combo - 1).min(10) as f32) * 0.12;
         let earned = ((spec.pts as f32) * shot_bonus * combo_mult).round() as i32;
         self.score += earned;
         let sc_now = self.score;
         self.save_best(sc_now);
 
         let r_title = rank_title(spec.id);
-        let mut label = if spec.id == 4 {
+        let mut label = if spec.id == 5 {
             if is_headshot {
                 dec(&E_HIT_SHACHO_HS.0, E_HIT_SHACHO_HS.1)
             } else {
                 dec(&E_HIT_SHACHO.0, E_HIT_SHACHO.1)
             }
-        } else if spec.id == 3 {
+        } else if spec.id == 4 {
             if is_headshot {
                 dec(&E_HIT_SENMU_HS.0, E_HIT_SENMU_HS.1)
             } else {
@@ -1357,7 +1649,18 @@ impl App {
             label.push_str(&format!(" +{:.0}s", spec.time_bonus));
         }
 
-        let is_high = spec.id == 4 || spec.id == 3 || is_headshot;
+        if spec.card_bonus > 0 && !self.result_open {
+            let was_empty = self.cards_left <= 0;
+            self.cards_left = (self.cards_left + spec.card_bonus).min(MAX_CARDS);
+            self.reload_timer = 0.0;
+            if was_empty {
+                self.respawn_hand_card();
+            }
+            let unit = dec(&E_HITS_UNIT.0, E_HITS_UNIT.1);
+            label.push_str(&format!(" +{}{}", spec.card_bonus, unit));
+        }
+
+        let is_high = spec.id == 5 || spec.id == 4 || is_headshot;
         unsafe { _a(5, self.combo as f32, if is_high { 1 } else { 0 }) };
 
         let rand_slit = self.rng.f32();
@@ -1396,7 +1699,7 @@ impl App {
             thh = target.hh;
         }
 
-        let p_count = if spec.id == 4 { 20 } else { 12 };
+        let p_count = if spec.id == 5 { 20 } else { 12 };
         for k in 0..p_count {
             let ang =
                 (std::f32::consts::PI * 2.0 * (k as f32)) / (p_count as f32) + self.rng.f32() * 0.35;
@@ -1428,7 +1731,7 @@ impl App {
             y: ty + thh + 0.22,
             z: tz,
             text: format!("+{} {}", earned, label),
-            is_gold: spec.id == 4 || is_headshot,
+            color_kind: if spec.id == 5 || is_headshot { 1 } else { 0 },
             life: 1.0,
             max_life: 1.0,
         });
@@ -1452,22 +1755,25 @@ impl App {
             self.emit_aim_arc(&mut db, dx, upward);
         }
 
-        // Painter's sort back-to-front (targets = 0, cards = 1)
+        // Painter's sort back-to-front (targets = 0, cards = 1, supplies = 2)
         let mut order: Vec<(u8, usize, f32)> =
-            Vec::with_capacity(self.targets.len() + self.cards.len());
+            Vec::with_capacity(self.targets.len() + self.cards.len() + self.supplies.len());
         for (i, t) in self.targets.iter().enumerate() {
             order.push((0, i, t.z));
         }
         for (i, c) in self.cards.iter().enumerate() {
             order.push((1, i, c.z));
         }
+        for (i, s) in self.supplies.iter().enumerate() {
+            order.push((2, i, s.z));
+        }
         order.sort_by(|a, b| b.2.partial_cmp(&a.2).unwrap_or(std::cmp::Ordering::Equal));
 
         for (kind, idx, _) in order {
-            if kind == 0 {
-                self.emit_target(&mut db, idx);
-            } else {
-                self.emit_flying_card(&mut db, idx);
+            match kind {
+                0 => self.emit_target(&mut db, idx),
+                1 => self.emit_flying_card(&mut db, idx),
+                _ => self.emit_supply(&mut db, idx),
             }
         }
 
@@ -1480,6 +1786,7 @@ impl App {
             match p.color_kind {
                 0 => db.cmds.extend_from_slice(&[OP_FILL_RGBA, 17.0, 17.0, 17.0, 1.0]),
                 1 => db.cmds.extend_from_slice(&[OP_FILL_RGBA, 255.0, 212.0, 0.0, 1.0]),
+                3 => db.cmds.extend_from_slice(&[OP_FILL_RGBA, 34.0, 197.0, 94.0, 1.0]),
                 _ => db.cmds.extend_from_slice(&[OP_FILL_RGBA, 255.0, 255.0, 255.0, 1.0]),
             }
             db.cmds
@@ -1507,10 +1814,10 @@ impl App {
                 so,
                 sl,
             ]);
-            if pop.is_gold {
-                db.cmds.extend_from_slice(&[OP_FILL_RGBA, 255.0, 212.0, 0.0, 1.0]);
-            } else {
-                db.cmds.extend_from_slice(&[OP_FILL_RGBA, 255.0, 255.0, 255.0, 1.0]);
+            match pop.color_kind {
+                1 => db.cmds.extend_from_slice(&[OP_FILL_RGBA, 255.0, 212.0, 0.0, 1.0]),
+                2 => db.cmds.extend_from_slice(&[OP_FILL_RGBA, 74.0, 222.0, 128.0, 1.0]),
+                _ => db.cmds.extend_from_slice(&[OP_FILL_RGBA, 255.0, 255.0, 255.0, 1.0]),
             }
             db.cmds
                 .extend_from_slice(&[OP_FILL_TEXT, pt.sx, pt.sy, so, sl]);
@@ -1596,16 +1903,19 @@ impl App {
     }
 
     fn emit_aim_arc(&self, db: &mut DrawBuf, dx: f32, upward: f32) {
-        let (vx, vy, vz) = Self::compute_launch_vel(dx, upward, upward / 150.0);
+        let (vx, vy, vz) = self.compute_launch_vel(dx, upward, 0.5);
         db.cmds.push(OP_SAVE);
-        for step in 1..=9 {
-            let t = (step as f32) * 0.055;
+        for step in 1..=12 {
+            let t = (step as f32) * 0.04;
             let px = vx * t;
             let py = 0.72 + vy * t - 0.5 * 4.6 * 0.52 * t * t;
+            if py < 0.03 {
+                break;
+            }
             let pz = 1.35 + vz * t;
             let pt = self.project(px, py, pz);
-            let a = 0.65 - (step as f32) * 0.06;
-            let r = (5.5 - (step as f32) * 0.4).max(2.2);
+            let a = (0.78 - (step as f32) * 0.048).max(0.18);
+            let r = (5.8 - (step as f32) * 0.32).max(2.2);
             db.cmds.extend_from_slice(&[
                 OP_FILL_RGBA,
                 255.0,
@@ -1711,7 +2021,7 @@ impl App {
             rev_i -= 1;
         }
 
-        if spec.id == 4 {
+        if spec.id == 5 {
             db.cmds
                 .extend_from_slice(&[OP_SHADOW, 255.0, 212.0, 0.0, 0.72, 20.0]);
         } else {
@@ -1816,7 +2126,7 @@ impl App {
             badge_font,
             pad_x,
             stroke_w,
-            if spec.id == 4 { 1.0 } else { 0.0 },
+            if spec.id == 5 { 1.0 } else { 0.0 },
             pso,
             psl,
         ]);
@@ -1825,6 +2135,411 @@ impl App {
         for sc in &t.stuck_cards {
             self.emit_embedded_card(db, eff_x + sc.dx, t.y + sc.dy, eff_z, sc, scale_anim);
         }
+
+        db.cmds.push(OP_RESTORE);
+    }
+
+    fn emit_supply(&self, db: &mut DrawBuf, idx: usize) {
+        let s = &self.supplies[idx];
+        let fade_in = (s.age * 4.5).min(1.0);
+        let fade_out = ((s.max_life - s.age) * 3.0).min(1.0).max(0.0);
+        let scale_anim = fade_in.min(fade_out);
+        let pt = self.project(s.x, s.y, s.z);
+        let floor_pt = self.project(s.x, 0.0, s.z);
+        let w = s.hw * 2.0 * pt.scale * scale_anim;
+        let h = s.hh * 2.0 * pt.scale * scale_anim;
+        if w <= 6.0 || h <= 5.0 {
+            return;
+        }
+
+        let cx = pt.sx;
+        let cy = pt.sy;
+        let sway = (s.age * 2.4 + s.phase_x).sin() * w * 0.035;
+
+        // Case pocket coordinates (horizontal 91:55 two-fold leather/metal card holder)
+        let x0 = cx - w * 0.5;
+        let x1 = cx + w * 0.5;
+        let p_top = cy - h * 0.05;
+        let p_bot = cy + h * 0.52;
+        let side_d = (w * 0.075).max(2.5);
+
+        // Open top flap (flipped open upward at an angle!)
+        let fl_x0 = x0 + w * 0.04 + sway;
+        let fl_x1 = x1 - w * 0.02 + sway;
+        let fl_y0 = cy - h * 0.62;
+
+        db.cmds.push(OP_SAVE);
+
+        // 1. Floor hover shadow
+        db.cmds.extend_from_slice(&[
+            OP_FILL_RGBA,
+            0.0,
+            0.0,
+            0.0,
+            0.34,
+            OP_BEGIN_PATH,
+            OP_ELLIPSE,
+            floor_pt.sx,
+            floor_pt.sy,
+            w * 0.5,
+            (w * 0.12).max(2.5),
+            OP_FILL,
+        ]);
+
+        // 2. Open Top Flap of Black Leather Card Case (+ warm gold aura)
+        db.cmds.extend_from_slice(&[
+            OP_SHADOW,
+            255.0,
+            212.0,
+            0.0,
+            0.62,
+            18.0,
+            OP_LINE_JOIN_CAP,
+            1.0,
+            OP_FILL_RGBA,
+            24.0,
+            24.0,
+            28.0,
+            1.0,
+            OP_STROKE_RGBA,
+            82.0,
+            82.0,
+            91.0,
+            1.0,
+            OP_LINE_WIDTH,
+            (w * 0.032).max(1.5),
+            OP_BEGIN_PATH,
+            OP_MOVE_TO,
+            x0,
+            p_top,
+            OP_LINE_TO,
+            fl_x0,
+            fl_y0,
+            OP_LINE_TO,
+            fl_x1,
+            fl_y0,
+            OP_LINE_TO,
+            x1,
+            p_top,
+            OP_CLOSE_PATH,
+            OP_FILL,
+            OP_SHADOW,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            OP_STROKE,
+        ]);
+
+        // Inner suede lining of the open top flap
+        let in_pad = (w * 0.055).max(2.0);
+        db.cmds.extend_from_slice(&[
+            OP_FILL_RGBA,
+            42.0,
+            42.0,
+            50.0,
+            1.0,
+            OP_BEGIN_PATH,
+            OP_MOVE_TO,
+            x0 + in_pad,
+            p_top - 1.0,
+            OP_LINE_TO,
+            fl_x0 + in_pad * 0.8,
+            fl_y0 + in_pad * 0.7,
+            OP_LINE_TO,
+            fl_x1 - in_pad * 0.8,
+            fl_y0 + in_pad * 0.7,
+            OP_LINE_TO,
+            x1 - in_pad,
+            p_top - 1.0,
+            OP_CLOSE_PATH,
+            OP_FILL,
+        ]);
+
+        // 3. Fanned Stack of 3 Crisp Yellow & Black HOTAKE Meishi Cards Peeking Out!
+        // Card #3 (Rearmost card in stack + white paper thickness edge)
+        let c3_l = cx - w * 0.36 + sway * 0.5;
+        let c3_r = cx + w * 0.43 + sway * 0.5;
+        let c3_t = cy - h * 0.44;
+        let c3_b = cy + h * 0.22;
+        db.cmds.extend_from_slice(&[
+            OP_FILL_RGBA,
+            255.0,
+            255.0,
+            255.0,
+            0.95,
+            OP_BEGIN_PATH,
+            OP_MOVE_TO,
+            c3_l,
+            c3_t - 2.0,
+            OP_LINE_TO,
+            c3_r + 2.0,
+            c3_t - 2.0,
+            OP_LINE_TO,
+            c3_r + 2.0,
+            c3_b,
+            OP_LINE_TO,
+            c3_l,
+            c3_b,
+            OP_CLOSE_PATH,
+            OP_FILL,
+            OP_FILL_RGBA,
+            224.0,
+            184.0,
+            0.0,
+            1.0,
+            OP_BEGIN_PATH,
+            OP_MOVE_TO,
+            c3_l,
+            c3_t,
+            OP_LINE_TO,
+            c3_r,
+            c3_t,
+            OP_LINE_TO,
+            c3_r,
+            c3_b,
+            OP_LINE_TO,
+            c3_l,
+            c3_b,
+            OP_CLOSE_PATH,
+            OP_FILL,
+        ]);
+
+        // Card #2 (Middle fanned card)
+        let c2_l = cx - w * 0.42 + sway * 0.3;
+        let c2_r = cx + w * 0.38 + sway * 0.3;
+        let c2_t = cy - h * 0.36;
+        let c2_b = cy + h * 0.25;
+        db.cmds.extend_from_slice(&[
+            OP_FILL_RGBA,
+            242.0,
+            200.0,
+            0.0,
+            1.0,
+            OP_STROKE_RGBA,
+            17.0,
+            17.0,
+            17.0,
+            0.45,
+            OP_LINE_WIDTH,
+            1.0,
+            OP_BEGIN_PATH,
+            OP_MOVE_TO,
+            c2_l,
+            c2_t,
+            OP_LINE_TO,
+            c2_r,
+            c2_t,
+            OP_LINE_TO,
+            c2_r,
+            c2_b,
+            OP_LINE_TO,
+            c2_l,
+            c2_b,
+            OP_CLOSE_PATH,
+            OP_FILL,
+            OP_STROKE,
+        ]);
+
+        // Card #1 (Front Hero HOTAKE Business Card: sharp corners, left black bar, printed lines!)
+        let c1_l = cx - w * 0.40;
+        let c1_r = cx + w * 0.40;
+        let c1_t = cy - h * 0.27;
+        let c1_b = cy + h * 0.32;
+        let stripe_w = ((c1_r - c1_l) * 0.085).max(3.0);
+        db.cmds.extend_from_slice(&[
+            OP_LINE_JOIN_CAP,
+            0.0, // crisp 90-degree card corners!
+            OP_FILL_RGBA,
+            255.0,
+            212.0,
+            0.0,
+            1.0,
+            OP_STROKE_RGBA,
+            17.0,
+            17.0,
+            17.0,
+            0.65,
+            OP_LINE_WIDTH,
+            1.2,
+            OP_BEGIN_PATH,
+            OP_MOVE_TO,
+            c1_l,
+            c1_t,
+            OP_LINE_TO,
+            c1_r,
+            c1_t,
+            OP_LINE_TO,
+            c1_r,
+            c1_b,
+            OP_LINE_TO,
+            c1_l,
+            c1_b,
+            OP_CLOSE_PATH,
+            OP_FILL,
+            OP_STROKE,
+            // Left Jet-Black Stripe on HOTAKE card
+            OP_FILL_RGBA,
+            17.0,
+            17.0,
+            17.0,
+            1.0,
+            OP_BEGIN_PATH,
+            OP_MOVE_TO,
+            c1_l,
+            c1_t,
+            OP_LINE_TO,
+            c1_l + stripe_w,
+            c1_t,
+            OP_LINE_TO,
+            c1_l + stripe_w,
+            c1_b,
+            OP_LINE_TO,
+            c1_l,
+            c1_b,
+            OP_CLOSE_PATH,
+            OP_FILL,
+            // Miniature printed name & title bars on the card face
+            OP_LINE_JOIN_CAP,
+            1.0,
+            OP_STROKE_RGBA,
+            17.0,
+            17.0,
+            17.0,
+            0.85,
+            OP_LINE_WIDTH,
+            (h * 0.065).max(1.8),
+            OP_BEGIN_PATH,
+            OP_MOVE_TO,
+            c1_l + stripe_w + w * 0.07,
+            c1_t + h * 0.17,
+            OP_LINE_TO,
+            c1_l + stripe_w + w * 0.42,
+            c1_t + h * 0.17,
+            OP_STROKE,
+            OP_STROKE_RGBA,
+            17.0,
+            17.0,
+            17.0,
+            0.5,
+            OP_LINE_WIDTH,
+            (h * 0.035).max(1.0),
+            OP_BEGIN_PATH,
+            OP_MOVE_TO,
+            c1_l + stripe_w + w * 0.07,
+            c1_t + h * 0.08,
+            OP_LINE_TO,
+            c1_l + stripe_w + w * 0.28,
+            c1_t + h * 0.08,
+            OP_STROKE,
+        ]);
+
+        // 4. 3D Right-Side Gusset Depth (マチ) of the Leather Case
+        db.cmds.extend_from_slice(&[
+            OP_FILL_RGBA,
+            39.0,
+            39.0,
+            46.0,
+            1.0,
+            OP_BEGIN_PATH,
+            OP_MOVE_TO,
+            x1,
+            p_top,
+            OP_LINE_TO,
+            x1 + side_d,
+            p_top - side_d * 0.55,
+            OP_LINE_TO,
+            x1 + side_d,
+            p_bot - side_d * 0.55,
+            OP_LINE_TO,
+            x1,
+            p_bot,
+            OP_CLOSE_PATH,
+            OP_FILL,
+        ]);
+
+        // 5. Sleek Black Front Case Pocket with Curved Thumb Cutout (親指用U字切り欠き)!
+        let notch_l = cx - w * 0.24;
+        let notch_r = cx + w * 0.24;
+        let notch_dip = p_top + h * 0.28;
+        db.cmds.extend_from_slice(&[
+            OP_FILL_RGBA,
+            20.0,
+            20.0,
+            24.0,
+            1.0,
+            OP_STROKE_RGBA,
+            255.0,
+            255.0,
+            255.0,
+            0.34,
+            OP_LINE_WIDTH,
+            (w * 0.028).max(1.4),
+            OP_BEGIN_PATH,
+            OP_MOVE_TO,
+            x0,
+            p_top,
+            OP_LINE_TO,
+            notch_l,
+            p_top,
+            OP_QUAD_TO,
+            cx,
+            notch_dip,
+            notch_r,
+            p_top,
+            OP_LINE_TO,
+            x1,
+            p_top,
+            OP_LINE_TO,
+            x1,
+            p_bot,
+            OP_LINE_TO,
+            x0,
+            p_bot,
+            OP_CLOSE_PATH,
+            OP_FILL,
+            OP_STROKE,
+            // Subtle metallic silver/gold accent clasp bar near bottom-right of case
+            OP_FILL_RGBA,
+            255.0,
+            212.0,
+            0.0,
+            0.9,
+            OP_BEGIN_PATH,
+            OP_MOVE_TO,
+            x1 - w * 0.24,
+            p_bot - h * 0.16,
+            OP_LINE_TO,
+            x1 - w * 0.08,
+            p_bot - h * 0.16,
+            OP_LINE_TO,
+            x1 - w * 0.08,
+            p_bot - h * 0.10,
+            OP_LINE_TO,
+            x1 - w * 0.24,
+            p_bot - h * 0.10,
+            OP_CLOSE_PATH,
+            OP_FILL,
+        ]);
+
+        // 6. Emerald "+8枚" Pill Tag above the open flap
+        let tag = dec(&E_BOX_TAG.0, E_BOX_TAG.1);
+        let (tso, tsl) = db.push_str(&tag);
+        let bf = (w * 0.19).round().max(10.0);
+        let pad_x = (w * 0.08).max(5.0);
+        let sw = (w * 0.032).max(1.6);
+        db.cmds.extend_from_slice(&[
+            OP_PILL_TAG,
+            cx + sway * 0.5,
+            fl_y0 - 5.0,
+            bf,
+            pad_x,
+            sw,
+            2.0,
+            tso,
+            tsl,
+        ]);
 
         db.cmds.push(OP_RESTORE);
     }
@@ -2273,11 +2988,28 @@ impl App {
 
                     host_transform(EL_CARD, "");
                 } else {
+                    if self.cards_left <= 0 {
+                        // Tap/swipe while empty speeds up emergency reload!
+                        self.reload_timer = (self.reload_timer - 0.45).max(0.05);
+                        host_transform(EL_CARD, "");
+                        host_opacity(EL_CARD, "0.32");
+                        let msg = dec(&E_TOAST_EMPTY.0, E_TOAST_EMPTY.1);
+                        self.show_toast(&msg);
+                        return;
+                    }
                     let upward_dy = -total_dy;
-                    if (upward_dy > 18.0 && speed > 0.2) || upward_dy > 48.0 {
-                        unsafe { _a(4, (0.8 + speed * 0.35).min(1.6), 0) };
-                        self.throw_card(total_dx, upward_dy, speed);
-                        self.respawn_hand_card();
+                    if (upward_dy > 16.0 && speed > 0.18) || upward_dy > 24.0 {
+                        if self.throw_card(total_dx, upward_dy, speed) {
+                            unsafe { _a(4, (0.8 + speed * 0.35).min(1.6), 0) };
+                            if self.cards_left > 0 {
+                                self.respawn_hand_card();
+                            } else {
+                                host_transform(EL_CARD, "");
+                                host_opacity(EL_CARD, "0.32");
+                            }
+                        } else {
+                            host_transform(EL_CARD, "");
+                        }
                     } else {
                         host_transform(EL_CARD, "");
                     }
@@ -2302,7 +3034,9 @@ impl App {
             2 => host_transform(EL_CARD, ""),
             3 => {
                 host_cls_rem(EL_CARD, &self.cls_resp);
-                host_opacity(EL_CARD, "");
+                if !(self.is_game_mode && self.cards_left <= 0) {
+                    host_opacity(EL_CARD, "");
+                }
             }
             4 => {
                 if self.overlay_mounted {
@@ -2523,11 +3257,13 @@ mod tests {
             _p(2, 0, 20 + f, 200.0, 300.0, -1, t0 + 40.0);
         }
 
-        // Place a deterministic Shacho target right in front and fire a headshot card
+        // Place a deterministic Shacho (id=5) target right in front and fire a headshot card
         with_app(|app| {
             app.targets.clear();
-            app.spawn_target(Some(4), Some(0.0), Some(6.0));
+            app.supplies.clear();
+            app.spawn_target(Some(5), Some(0.0), Some(6.0));
             app.targets[0].move_amp = 0.0;
+            app.targets[0].vert_amp = 0.0;
             let head_y = app.targets[0].y + app.targets[0].hh * 0.8; // u = 0.10 (head zone <= 0.21)
             app.cards.push(FlyingCard {
                 x: 0.0,
@@ -2550,12 +3286,13 @@ mod tests {
 
         with_app(|app| {
             assert_eq!(app.hits, 1);
-            assert_eq!(app.score, 2100, "Shacho 1500pt * 1.4x headshot = 2100pt");
+            assert_eq!(app.score, 1680, "Shacho 1200pt * 1.4x headshot = 1680pt");
+            assert_eq!(app.cards_left, 17, "15 initial + 2 Shacho card bonus = 17");
             assert_eq!(app.targets[0].stuck_cards.len(), 1);
             assert!(app.targets[0].recoil_vel_z > 0.0 || app.targets[0].recoil_z > 0.0);
         });
 
-        // Advance past 33s (30s + 3s Shacho bonus) to trigger round finish
+        // Advance past 31.5s (30s + 1.5s Shacho bonus) to trigger round finish
         let mut t_ms = 1030.0;
         for _ in 0..700 {
             t_ms += 50.0;
@@ -2565,7 +3302,9 @@ mod tests {
         MOCK.with(|m| {
             let mh = m.borrow();
             assert_eq!(mh.hidden.get(&EL_RESULT), Some(&false));
-            assert_eq!(mh.text.get(&EL_RES_SCORE).map(|s| s.as_str()), Some("2100"));
+            assert_eq!(mh.text.get(&EL_RES_SCORE).map(|s| s.as_str()), Some("1680"));
+            // 1 single Shacho hit (1680pt) must NOT grant S rank (requires >= 12000pt)!
+            assert_eq!(mh.text.get(&EL_RES_RANK).map(|s| s.as_str()), Some("C"));
             assert!(mh.draw_frames > 700);
         });
 
@@ -2574,6 +3313,188 @@ mod tests {
         _k(5);
         MOCK.with(|m| {
             assert_eq!(m.borrow().html.get(&EL_GAME_MOUNT).map(|s| s.as_str()), Some(""));
+        });
+    }
+
+    #[test]
+    fn test_hira_rank_low_score_and_vertical_movement() {
+        reset_mock();
+        _i(1_700_000_000_000.0);
+
+        assert_eq!(rank_title(0), "ヒラ");
+        assert_eq!(RANKS[0].pts, 40);
+        assert!(RANKS[0].pts < RANKS[1].pts);
+
+        // Unlock game mode
+        for f in 0..3 {
+            let t0 = 200.0 + (f as f64) * 120.0;
+            _p(0, 0, 30 + f, 200.0, 450.0, -1, t0);
+            _p(1, 0, 30 + f, 200.0, 350.0, -1, t0 + 20.0);
+            _p(2, 0, 30 + f, 200.0, 300.0, -1, t0 + 40.0);
+        }
+
+        let mut y_samples = Vec::new();
+        let mut t_ms = 1000.0;
+        for _ in 0..25 {
+            t_ms += 45.0;
+            _t(t_ms);
+            with_app(|app| {
+                let t = &app.targets[0];
+                assert!(t.y >= t.hh + 0.14, "Target must never clip into floor");
+                y_samples.push(t.y);
+            });
+        }
+        let min_seen = y_samples.iter().cloned().fold(f32::INFINITY, f32::min);
+        let max_seen = y_samples.iter().cloned().fold(f32::NEG_INFINITY, f32::max);
+        assert!(
+            max_seen - min_seen > 0.05,
+            "Targets must actively move up and down (delta={})",
+            max_seen - min_seen
+        );
+
+        // Hit Hira torso (id=0) -> +40pt
+        with_app(|app| {
+            app.targets.clear();
+            app.supplies.clear();
+            app.spawn_target(Some(0), Some(0.0), Some(5.5));
+            app.targets[0].move_amp = 0.0;
+            app.targets[0].vert_amp = 0.0;
+            let mid_y = app.targets[0].y;
+            app.cards.push(FlyingCard {
+                x: 0.0,
+                y: mid_y,
+                z: 5.3,
+                prev_x: 0.0,
+                prev_y: mid_y,
+                prev_z: 5.3,
+                vx: 0.0,
+                vy: 0.0,
+                vz: 14.0,
+                angle: 0.0,
+                spin_speed: 18.0,
+                trail: Vec::new(),
+            });
+        });
+        _t(t_ms + 30.0);
+        with_app(|app| assert_eq!(app.score, 40));
+    }
+
+    #[test]
+    fn test_card_limit_supply_box_recovery_and_emergency_reload() {
+        reset_mock();
+        _i(1_700_000_000_000.0);
+
+        for f in 0..3 {
+            let t0 = 200.0 + (f as f64) * 120.0;
+            _p(0, 0, 40 + f, 200.0, 450.0, -1, t0);
+            _p(1, 0, 40 + f, 200.0, 350.0, -1, t0 + 20.0);
+            _p(2, 0, 40 + f, 200.0, 300.0, -1, t0 + 40.0);
+        }
+
+        MOCK.with(|m| {
+            let mh = m.borrow();
+            assert_eq!(mh.text.get(&EL_HUD_CARDS).map(|s| s.as_str()), Some("15"));
+            assert_eq!(mh.text.get(&EL_HUD_CARDS_UNIT).map(|s| s.as_str()), Some("枚"));
+        });
+
+        // Throw 11 cards -> 4 cards left (low stock warning class _s_low active!)
+        with_app(|app| {
+            for _ in 0..11 {
+                assert!(app.throw_card(0.0, 90.0, 0.8));
+            }
+            assert_eq!(app.cards_left, 4);
+            app.cards.clear();
+            app.targets.clear();
+            app.supplies.clear();
+            // Spawn deterministic Supply Box at (0.0, 1.35, 6.0)
+            app.spawn_supply(Some(0.0), Some(1.35), Some(6.0));
+            app.supplies[0].speed_x = 0.0;
+            app.supplies[0].speed_y = 0.0;
+            app.supplies[0].phase_x = 0.0;
+            app.supplies[0].phase_y = 0.0;
+            app.cards.push(FlyingCard {
+                x: 0.0,
+                y: 1.35,
+                z: 5.8,
+                prev_x: 0.0,
+                prev_y: 1.35,
+                prev_z: 5.8,
+                vx: 0.0,
+                vy: 0.0,
+                vz: 15.0,
+                angle: 0.0,
+                spin_speed: 20.0,
+                trail: Vec::new(),
+            });
+        });
+        MOCK.with(|m| assert!(m.borrow().classes[&EL_HUD_CARDS].contains("_s_low")));
+
+        // Tick to hit Supply Box -> recovers +8 cards (4 + 8 = 12)!
+        _t(1000.0);
+        _t(1030.0);
+        with_app(|app| assert_eq!(app.cards_left, 12));
+        MOCK.with(|m| {
+            let mh = m.borrow();
+            assert_eq!(mh.text.get(&EL_HUD_CARDS).map(|s| s.as_str()), Some("12"));
+            assert!(!mh.classes[&EL_HUD_CARDS].contains("_s_low"));
+        });
+
+        // Drain all 12 remaining cards -> 0 left -> throws blocked & HUD shows "補充中"
+        with_app(|app| {
+            for _ in 0..12 {
+                assert!(app.throw_card(0.0, 90.0, 0.8));
+            }
+            assert_eq!(app.cards_left, 0);
+            assert!(!app.throw_card(0.0, 90.0, 0.8), "Must block throw at 0 cards");
+            app.cards.clear();
+        });
+        MOCK.with(|m| {
+            let mh = m.borrow();
+            assert_eq!(mh.text.get(&EL_HUD_CARDS).map(|s| s.as_str()), Some("補充中"));
+            assert_eq!(mh.text.get(&EL_HUD_CARDS_UNIT).map(|s| s.as_str()), Some(""));
+            assert!(mh.classes[&EL_HUD_CARDS_BOX].contains("_s_low"));
+        });
+
+        // Tap while empty to fast-forward emergency reload, then tick past completion -> refills 8 cards!
+        _p(0, 0, 99, 200.0, 760.0, -1, 1100.0);
+        _p(2, 0, 99, 200.0, 760.0, -1, 1140.0);
+        let mut rt = 1150.0;
+        for _ in 0..40 {
+            rt += 50.0;
+            _t(rt);
+        }
+        with_app(|app| assert_eq!(app.cards_left, EMERGENCY_RELOAD_GAIN));
+    }
+
+    #[test]
+    fn test_vertical_low_vs_high_aim_separation() {
+        reset_mock();
+        _i(1_700_000_000_000.0);
+
+        // Unlock game mode (viewport 390x844)
+        for f in 0..3 {
+            let t0 = 200.0 + (f as f64) * 120.0;
+            _p(0, 0, 50 + f, 195.0, 450.0, -1, t0);
+            _p(1, 0, 50 + f, 195.0, 350.0, -1, t0 + 20.0);
+            _p(2, 0, 50 + f, 195.0, 300.0, -1, t0 + 40.0);
+        }
+
+        with_app(|app| {
+            // Arrival height y(z = 7.5m) for short swipe (low) vs medium vs long swipe (high)
+            let height_at_7_5m = |upward_dy: f32| -> f32 {
+                let (_, vy, vz) = app.compute_launch_vel(0.0, upward_dy, 0.7);
+                let t = (7.5 - 1.35) / vz;
+                0.72 + vy * t - 0.5 * 4.6 * 0.52 * t * t
+            };
+
+            let y_low = height_at_7_5m(28.0);
+            let y_mid = height_at_7_5m(125.0);
+            let y_high = height_at_7_5m(260.0);
+
+            assert!(y_low < 0.75, "Short swipe should shoot low (got {})", y_low);
+            assert!(y_mid > 1.25 && y_mid < 1.85, "Medium swipe should hit torso height (got {})", y_mid);
+            assert!(y_high > 2.35, "Long swipe should reach high bobbing headshots (got {})", y_high);
+            assert!(y_high - y_low > 1.7, "Must provide >1.7m vertical aim span at 7.5m");
         });
     }
 }

@@ -301,6 +301,9 @@
   const btnSound = document.getElementById('btn-sound');
   const btnProfileSound = document.getElementById('btn-profile-sound');
   const hudTime = document.getElementById('hud-time');
+  const hudCards = document.getElementById('hud-cards');
+  const hudCardsBox = document.getElementById('hud-cards-box');
+  const hudCardsUnit = document.getElementById('hud-cards-unit');
   const hudScore = document.getElementById('hud-score');
   const hudBest = document.getElementById('hud-best');
   const hudCombo = document.getElementById('hud-combo');
@@ -789,12 +792,27 @@
       // Gentle release -> Snap back to rest (CSS .is-flipped handles rotation)
       meishiCard.style.transform = '';
     } else {
+      if (game.cardsLeft <= 0) {
+        game.reloadTimer = Math.max(0.05, game.reloadTimer - 0.45);
+        meishiCard.style.transform = '';
+        meishiCard.style.opacity = '0.32';
+        showToast('名刺切れ！補充中…（タップで早送り）');
+        return;
+      }
       // Game mode flick (upward/forward swipe)
       const upwardDy = -totalDy;
-      if ((upwardDy > 18 && speed > 0.2) || upwardDy > 48) {
-        sfx.whoosh(Math.min(1.6, 0.8 + speed * 0.35));
-        game.throwCard(totalDx, upwardDy, vx, vy, speed);
-        respawnHandCard();
+      if ((upwardDy > 16 && speed > 0.18) || upwardDy > 24) {
+        if (game.throwCard(totalDx, upwardDy, vx, vy, speed)) {
+          sfx.whoosh(Math.min(1.6, 0.8 + speed * 0.35));
+          if (game.cardsLeft > 0) {
+            respawnHandCard();
+          } else {
+            meishiCard.style.transform = '';
+            meishiCard.style.opacity = '0.32';
+          }
+        } else {
+          meishiCard.style.transform = '';
+        }
       } else {
         meishiCard.style.transform = '';
       }
@@ -958,55 +976,83 @@
   }
 
   const TARGET_RANKS = {
-    kakari: {
-      title: '係長',
-      pts: 100,
+    hira: {
+      title: 'ヒラ',
+      pts: 40,
       timeBonus: 0,
+      cardBonus: 0,
       hw: 0.45,
       hh: 0.74,
-      moveAmp: 0.42,
-      moveSpeed: 0.85,
-      maxLife: 12.0,
+      moveAmp: 0.38,
+      moveSpeed: 0.82,
+      vertAmp: 0.2,
+      vertSpeed: 1.05,
+      maxLife: 11.5,
+    },
+    kakari: {
+      title: '係長',
+      pts: 90,
+      timeBonus: 0,
+      cardBonus: 0,
+      hw: 0.44,
+      hh: 0.72,
+      moveAmp: 0.56,
+      moveSpeed: 1.02,
+      vertAmp: 0.26,
+      vertSpeed: 1.25,
+      maxLife: 10.8,
     },
     kacho: {
       title: '課長',
-      pts: 250,
+      pts: 180,
       timeBonus: 0,
-      hw: 0.43,
-      hh: 0.72,
-      moveAmp: 0.85,
-      moveSpeed: 1.15,
-      maxLife: 10.8,
+      cardBonus: 0,
+      hw: 0.42,
+      hh: 0.7,
+      moveAmp: 0.92,
+      moveSpeed: 1.3,
+      vertAmp: 0.32,
+      vertSpeed: 1.52,
+      maxLife: 9.8,
     },
     bucho: {
       title: '部長',
-      pts: 500,
-      timeBonus: 1.0,
-      hw: 0.41,
-      hh: 0.69,
-      moveAmp: 1.18,
-      moveSpeed: 1.48,
-      maxLife: 9.5,
+      pts: 350,
+      timeBonus: 0.5,
+      cardBonus: 0,
+      hw: 0.39,
+      hh: 0.66,
+      moveAmp: 1.25,
+      moveSpeed: 1.62,
+      vertAmp: 0.38,
+      vertSpeed: 1.82,
+      maxLife: 8.5,
     },
     senmu: {
       title: '専務',
-      pts: 850,
-      timeBonus: 2.0,
-      hw: 0.39,
-      hh: 0.66,
-      moveAmp: 1.42,
-      moveSpeed: 1.85,
-      maxLife: 8.2,
+      pts: 650,
+      timeBonus: 1.0,
+      cardBonus: 1,
+      hw: 0.36,
+      hh: 0.62,
+      moveAmp: 1.52,
+      moveSpeed: 2.02,
+      vertAmp: 0.45,
+      vertSpeed: 2.18,
+      maxLife: 6.8,
     },
     shacho: {
       title: '社長',
-      pts: 1500,
-      timeBonus: 3.0,
-      hw: 0.37,
-      hh: 0.64,
-      moveAmp: 1.68,
-      moveSpeed: 2.25,
-      maxLife: 7.2,
+      pts: 1200,
+      timeBonus: 1.5,
+      cardBonus: 2,
+      hw: 0.33,
+      hh: 0.58,
+      moveAmp: 1.82,
+      moveSpeed: 2.55,
+      vertAmp: 0.54,
+      vertSpeed: 2.65,
+      maxLife: 5.4,
     },
   };
 
@@ -1067,22 +1113,27 @@
       this.resize();
       this.mode = mode;
       this.timeLeft = defaultDuration;
+      this.cardsLeft = 15;
+      this.reloadTimer = 0;
+      this.supplyTimer = 4.2;
       this.score = 0;
       this.combo = 0;
       this.maxCombo = 0;
       this.hits = 0;
       this.cards = [];
       this.targets = [];
+      this.supplies = [];
       this.particles = [];
       this.popups = [];
       this.spawnTimer = 0;
       this.cameraLerp = 0;
+      meishiCard.style.opacity = '';
       gameResult.hidden = true;
 
       // Spawn initial welcoming wave of corporate Meishi targets
-      this.spawnTarget('kakari', -1.45, 5.5);
-      this.spawnTarget('kacho', 1.45, 6.8);
-      this.spawnTarget('bucho', 0, 8.6);
+      this.spawnTarget('hira', -1.45, 5.4);
+      this.spawnTarget('kakari', 1.45, 6.7);
+      this.spawnTarget('kacho', 0, 8.4);
 
       this.updateHUD();
 
@@ -1112,21 +1163,23 @@
     }
 
     computeLaunchVelocity(dx, upwardDy, vx, vy, speed) {
-      // Map screen swipe direction smoothly to 3D world aim
-      const normUp = Math.max(30, upwardDy);
-      const lateralRatio = Math.max(-1.15, Math.min(1.15, dx / normUp));
-      const power = Math.max(0, Math.min(1, (speed - 0.18) / 1.4));
+      const spanX = Math.max(110, Math.min(this.width, this.height) * 0.32);
+      const spanY = Math.max(180, Math.min(290, this.height * 0.32));
+      const lat = Math.max(-1.25, Math.min(1.25, dx / spanX));
+      const elev = Math.max(0, Math.min(1.15, (upwardDy - 22) / spanY));
+      const zip = 1 + Math.max(0, Math.min(0.14, (speed - 0.5) * 0.12));
 
-      const vz = 13.5 + power * 7.5;
-      const vxWorld = lateralRatio * vz * 0.44;
-      const elevationBoost = Math.min(1.1, upwardDy / 240);
-      const vyWorld = 1.18 + elevationBoost * 0.84 + power * 0.2;
-
-      return { vx: vxWorld, vy: vyWorld, vz };
+      return {
+        vx: lat * 7.8 * zip,
+        vy: (-0.32 + elev * 6.45) * zip,
+        vz: 17.8 * zip,
+      };
     }
 
     throwCard(dx, upwardDy, vx, vy, speed) {
-      if (!this.running || !gameResult.hidden) return;
+      if (!this.running || !gameResult.hidden || this.cardsLeft <= 0) return false;
+      this.cardsLeft--;
+      if (this.cardsLeft === 0) this.reloadTimer = 2.0;
       const vel = this.computeLaunchVelocity(dx, upwardDy, vx, vy, speed);
       const spinDir = dx >= 0 ? 1 : -1;
       this.cards.push({
@@ -1144,24 +1197,50 @@
         trail: [],
         active: true,
       });
+      this.updateHUD();
+      return true;
+    }
+
+    spawnSupply() {
+      const z = 5.2 + Math.random() * 2.8;
+      const spread = Math.min(2.1, 1.0 + z * 0.14);
+      const baseX = (Math.random() * 2 - 1) * spread;
+      const baseY = 1.32 + Math.random() * 0.42;
+      this.supplies.push({
+        baseX,
+        baseY,
+        x: baseX,
+        y: baseY,
+        z,
+        hw: 0.32,
+        hh: 0.24,
+        phaseX: Math.random() * Math.PI * 2,
+        phaseY: Math.random() * Math.PI * 2,
+        speedX: 1.05 + Math.random() * 0.45,
+        speedY: 2.1 + Math.random() * 0.6,
+        age: 0,
+        maxLife: 9.5,
+      });
     }
 
     spawnTarget(forcedRank, forcedX, forcedZ) {
       const roll = Math.random();
       const rankKey =
         forcedRank ||
-        (roll < 0.13
+        (roll < 0.055
           ? 'shacho'
-          : roll < 0.3
+          : roll < 0.145
             ? 'senmu'
-            : roll < 0.54
+            : roll < 0.3
               ? 'bucho'
-              : roll < 0.8
+              : roll < 0.52
                 ? 'kacho'
-                : 'kakari');
+                : roll < 0.76
+                  ? 'kakari'
+                  : 'hira');
 
       const spec = TARGET_RANKS[rankKey] || TARGET_RANKS.kacho;
-      const depthMin = rankKey === 'shacho' ? 7.2 : rankKey === 'senmu' ? 6.4 : 5.0;
+      const depthMin = rankKey === 'shacho' ? 8.2 : rankKey === 'senmu' ? 7.0 : 5.0;
       const z = forcedZ !== undefined ? forcedZ : depthMin + Math.random() * 4.4;
       const maxSpread = Math.min(2.5, 1.15 + z * 0.17);
       const baseX =
@@ -1169,9 +1248,8 @@
           ? forcedX
           : (Math.random() * 2 - 1) * maxSpread;
 
-      // Standee is mounted atop a 0.30m thick black vertical post!
-      const poleHeight = 0.3;
-      const baseY = spec.hh + poleHeight;
+      const poleHeight = 0.32;
+      const baseY = spec.hh + poleHeight + spec.vertAmp * 0.85 + Math.random() * 0.22;
 
       this.targets.push({
         rankKey,
@@ -1185,8 +1263,11 @@
         hw: spec.hw,
         hh: spec.hh,
         phase: Math.random() * Math.PI * 2,
-        moveAmp: forcedX !== undefined && forcedRank === 'kakari' ? 0.25 : spec.moveAmp,
+        moveAmp: forcedX !== undefined && forcedRank === 'hira' ? 0.24 : spec.moveAmp,
         moveSpeed: spec.moveSpeed,
+        vertPhase: Math.random() * Math.PI * 2,
+        vertAmp: spec.vertAmp,
+        vertSpeed: spec.vertSpeed,
         age: 0,
         maxLife: spec.maxLife,
         hitFlash: 0,
@@ -1229,6 +1310,12 @@
     updateHUD() {
       hudScore.textContent = String(this.score);
       hudBest.textContent = String(this.bestScore);
+      if (hudCards) {
+        hudCards.textContent = this.cardsLeft <= 0 ? '補充中' : String(this.cardsLeft);
+        if (hudCardsUnit) hudCardsUnit.textContent = this.cardsLeft <= 0 ? '' : '枚';
+        hudCards.classList.toggle('is-low', this.cardsLeft <= 4);
+        if (hudCardsBox) hudCardsBox.classList.toggle('is-low', this.cardsLeft <= 4);
+      }
       hudTime.textContent =
         this.mode === 'endless' ? 'FREE' : Math.max(0, this.timeLeft).toFixed(1);
 
@@ -1246,13 +1333,13 @@
 
       let rank = 'C';
       let title = '新入社員ルーキー';
-      if (this.score >= 5500) {
+      if (this.score >= 12000) {
         rank = 'S';
         title = '伝説の社長ハンター';
-      } else if (this.score >= 3200) {
+      } else if (this.score >= 7500) {
         rank = 'A';
         title = '役員室スナイパー';
-      } else if (this.score >= 1500) {
+      } else if (this.score >= 3800) {
         rank = 'B';
         title = '敏腕エース営業';
       }
@@ -1290,14 +1377,43 @@
         }
       }
 
-      // Maintain 3..5 active Meishi targets
+      // Maintain 3..5 active Meishi targets & floating supply box
       if (gameResult.hidden) {
+        if (this.cardsLeft <= 0) {
+          this.reloadTimer -= dt;
+          if (this.reloadTimer <= 0) {
+            this.cardsLeft = 8;
+            this.reloadTimer = 0;
+            this.combo = 0;
+            respawnHandCard();
+          }
+        }
         this.spawnTimer -= dt;
         const activeCount = this.targets.filter((t) => !t.retiring).length;
         if (activeCount < 3 || (this.spawnTimer <= 0 && activeCount < 5)) {
           this.spawnTarget();
           this.spawnTimer = 1.05;
         }
+        if (this.cardsLeft <= 6 && (!this.supplies || this.supplies.length === 0) && this.supplyTimer > 0.85) {
+          this.supplyTimer = 0.85;
+        }
+        this.supplyTimer -= dt;
+        if (this.supplyTimer <= 0 && this.supplies.length < 2) {
+          this.spawnSupply();
+          this.supplyTimer = this.cardsLeft <= 8 ? 4.2 : 6.8;
+        }
+      }
+
+      for (let i = (this.supplies || []).length - 1; i >= 0; i--) {
+        const s = this.supplies[i];
+        s.age += dt;
+        if (s.age >= s.maxLife) {
+          this.supplies.splice(i, 1);
+          continue;
+        }
+        const maxBX = Math.min(2.3, 1.05 + s.z * 0.16);
+        s.x = Math.max(-maxBX, Math.min(maxBX, s.baseX + Math.sin(s.age * s.speedX + s.phaseX) * 0.65));
+        s.y = Math.max(0.55, s.baseY + Math.sin(s.age * s.speedY + s.phaseY) * 0.32);
       }
 
       // Update targets (movement + impact recoil spring + stuck card twang)
@@ -1323,6 +1439,10 @@
         t.x = Math.max(
           -maxBound,
           Math.min(maxBound, t.baseX + Math.sin(t.age * t.moveSpeed + t.phase) * t.moveAmp)
+        );
+        t.y = Math.max(
+          t.hh + 0.14,
+          t.baseY + Math.sin(t.age * t.vertSpeed + t.vertPhase) * t.vertAmp
         );
 
         if (t.age >= t.maxLife) {
@@ -1382,6 +1502,41 @@
           }
         }
 
+        let bestSupply = -1;
+        for (let j = 0; j < (this.supplies || []).length; j++) {
+          const s = this.supplies[j];
+          if (c.prevZ <= s.z && c.z >= s.z) {
+            const frac = (s.z - c.prevZ) / Math.max(0.0001, c.z - c.prevZ);
+            const ix = c.prevX + (c.x - c.prevX) * frac;
+            const iy = c.prevY + (c.y - c.prevY) * frac;
+            if (Math.abs(ix - s.x) <= s.hw + 0.14 && Math.abs(iy - s.y) <= s.hh + 0.14) {
+              bestSupply = j;
+              break;
+            }
+          }
+        }
+        if (bestSupply >= 0) {
+          const s = this.supplies.splice(bestSupply, 1)[0];
+          const wasEmpty = this.cardsLeft <= 0;
+          this.cardsLeft = Math.min(25, this.cardsLeft + 8);
+          this.reloadTimer = 0;
+          if (wasEmpty) respawnHandCard();
+          this.score += 100;
+          this.saveBest(this.score);
+          sfx.copy();
+          this.popups.push({
+            x: s.x,
+            y: s.y + s.hh + 0.24,
+            z: s.z,
+            text: '📦 名刺補充! +8枚',
+            color: '#4ade80',
+            life: 1.15,
+            maxLife: 1.15,
+          });
+          this.cards.splice(i, 1);
+          continue;
+        }
+
         if (bestHit) {
           this.onCardHitTarget(
             c,
@@ -1436,7 +1591,7 @@
 
       const spec = target.spec;
       const shotBonus = isHeadshot ? 1.4 : 1.0;
-      const comboMult = 1 + Math.min(this.combo - 1, 8) * 0.2;
+      const comboMult = 1 + Math.min(this.combo - 1, 10) * 0.12;
       const earned = Math.round(spec.pts * shotBonus * comboMult);
       this.score += earned;
       if (this.score > this.bestScore) {
@@ -1455,6 +1610,13 @@
       if (this.mode === 'timed' && spec.timeBonus > 0 && gameResult.hidden) {
         this.timeLeft = Math.min(45, this.timeLeft + spec.timeBonus);
         label += ` +${spec.timeBonus.toFixed(0)}s`;
+      }
+      if (spec.cardBonus > 0 && gameResult.hidden) {
+        const wasEmpty = this.cardsLeft <= 0;
+        this.cardsLeft = Math.min(25, this.cardsLeft + spec.cardBonus);
+        this.reloadTimer = 0;
+        if (wasEmpty) respawnHandCard();
+        label += ` +${spec.cardBonus}枚`;
       }
 
       const isHighRank =
@@ -1558,11 +1720,16 @@
       for (const c of this.cards) {
         renderables.push({ kind: 'card', z: c.z, obj: c });
       }
+      for (const s of this.supplies || []) {
+        renderables.push({ kind: 'supply', z: s.z, obj: s });
+      }
       renderables.sort((a, b) => b.z - a.z);
 
       for (const item of renderables) {
         if (item.kind === 'target') {
           this.drawTarget(ctx, item.obj);
+        } else if (item.kind === 'supply') {
+          this.drawSupply(ctx, item.obj);
         } else {
           this.drawFlyingCard(ctx, item.obj);
         }
@@ -1633,19 +1800,110 @@
 
     drawAimArc(ctx) {
       const { dx, upward } = this.aimPreview;
-      const vel = this.computeLaunchVelocity(dx, upward, 0, 0, upward / 150);
+      const vel = this.computeLaunchVelocity(dx, upward, 0, 0, 0.5);
       ctx.save();
-      for (let step = 1; step <= 9; step++) {
-        const t = step * 0.055;
+      for (let step = 1; step <= 12; step++) {
+        const t = step * 0.04;
         const px = vel.vx * t;
         const py = 0.72 + vel.vy * t - 0.5 * 4.6 * 0.52 * t * t;
+        if (py < 0.03) break;
         const pz = 1.35 + vel.vz * t;
         const pt = this.project(px, py, pz);
-        ctx.fillStyle = `rgba(255, 212, 0, ${(0.65 - step * 0.06).toFixed(2)})`;
+        ctx.fillStyle = `rgba(255, 212, 0, ${Math.max(0.18, 0.78 - step * 0.048).toFixed(2)})`;
         ctx.beginPath();
-        ctx.arc(pt.sx, pt.sy, Math.max(2.2, 5.5 - step * 0.4), 0, Math.PI * 2);
+        ctx.arc(pt.sx, pt.sy, Math.max(2.2, 5.8 - step * 0.32), 0, Math.PI * 2);
         ctx.fill();
       }
+      ctx.restore();
+    }
+
+    drawSupply(ctx, s) {
+      const scaleAnim = Math.min(1, s.age * 4.5, Math.max(0, (s.maxLife - s.age) * 3));
+      const pt = this.project(s.x, s.y, s.z);
+      const floorPt = this.project(s.x, 0, s.z);
+      const w = s.hw * 2 * pt.scale * scaleAnim;
+      const h = s.hh * 2 * pt.scale * scaleAnim;
+      if (w <= 6 || h <= 5) return;
+
+      const cx = pt.sx;
+      const cy = pt.sy;
+      const sway = Math.sin(s.age * 2.4 + s.phaseX) * w * 0.035;
+      const x0 = cx - w * 0.5;
+      const x1 = cx + w * 0.5;
+      const pTop = cy - h * 0.05;
+      const pBot = cy + h * 0.52;
+      const flX0 = x0 + w * 0.04 + sway;
+      const flX1 = x1 - w * 0.02 + sway;
+      const flY0 = cy - h * 0.62;
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(0,0,0,0.34)';
+      ctx.beginPath();
+      ctx.ellipse(floorPt.sx, floorPt.sy, w * 0.5, Math.max(2.5, w * 0.12), 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Open Top Flap
+      ctx.shadowColor = 'rgba(255, 212, 0, 0.62)';
+      ctx.shadowBlur = 18;
+      ctx.fillStyle = '#18181c';
+      ctx.strokeStyle = '#52525b';
+      ctx.lineWidth = Math.max(1.5, w * 0.032);
+      ctx.beginPath();
+      ctx.moveTo(x0, pTop);
+      ctx.lineTo(flX0, flY0);
+      ctx.lineTo(flX1, flY0);
+      ctx.lineTo(x1, pTop);
+      ctx.closePath();
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.stroke();
+
+      // Fanned Yellow & Black Meishi Cards peeking out
+      const c1L = cx - w * 0.4;
+      const c1R = cx + w * 0.4;
+      const c1T = cy - h * 0.27;
+      const c1B = cy + h * 0.32;
+      const stripeW = Math.max(3, (c1R - c1L) * 0.085);
+      ctx.fillStyle = '#e0b800';
+      ctx.fillRect(cx - w * 0.36, cy - h * 0.44, w * 0.79, h * 0.66);
+      ctx.fillStyle = '#f2c800';
+      ctx.fillRect(cx - w * 0.42, cy - h * 0.36, w * 0.8, h * 0.61);
+      ctx.fillStyle = '#ffd400';
+      ctx.fillRect(c1L, c1T, c1R - c1L, c1B - c1T);
+      ctx.fillStyle = '#111111';
+      ctx.fillRect(c1L, c1T, stripeW, c1B - c1T);
+
+      // Front Leather Pocket with Curved Thumb Cutout
+      ctx.fillStyle = '#141418';
+      ctx.strokeStyle = 'rgba(255,255,255,0.34)';
+      ctx.lineWidth = Math.max(1.4, w * 0.028);
+      ctx.beginPath();
+      ctx.moveTo(x0, pTop);
+      ctx.lineTo(cx - w * 0.24, pTop);
+      ctx.quadraticCurveTo(cx, pTop + h * 0.28, cx + w * 0.24, pTop);
+      ctx.lineTo(x1, pTop);
+      ctx.lineTo(x1, pBot);
+      ctx.lineTo(x0, pBot);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // +8枚 Tag
+      const bf = Math.max(10, Math.round(w * 0.19));
+      ctx.font = `800 ${bf}px "JetBrains Mono", monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const bw = ctx.measureText('+8枚').width + Math.max(10, w * 0.16);
+      const bh = bf * 1.5;
+      ctx.fillStyle = '#22c55e';
+      ctx.strokeStyle = '#111111';
+      ctx.lineWidth = Math.max(1.6, w * 0.032);
+      ctx.beginPath();
+      ctx.roundRect(cx - bw * 0.5, flY0 - 5 - bh, bw, bh, bh * 0.5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#111111';
+      ctx.fillText('+8枚', cx, flY0 - 5 - bh * 0.47);
       ctx.restore();
     }
 

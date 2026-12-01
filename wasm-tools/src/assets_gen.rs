@@ -398,7 +398,8 @@ body._m1 ._c49 { opacity: 1; transform: translateY(0); }
 }
 ._c54 { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
 ._c56 { font-family: var(--fm); font-size: 0.58rem; letter-spacing: 0.08em; color: rgba(255, 255, 255, 0.6); }
-._c57 { font-size: clamp(0.92rem, 3.2vw, 1.12rem); font-weight: 700; }
+._c57 { font-size: clamp(0.92rem, 3.2vw, 1.12rem); font-weight: 700; transition: color 0.18s ease; }
+._c57._s_low { color: #ff6b6b; }
 ._c58 {
   margin: 10px auto 0; width: fit-content; background: var(--p1); color: #111111;
   font-family: var(--fm); font-size: 0.82rem; font-weight: 800; letter-spacing: 0.06em;
@@ -467,6 +468,50 @@ body._m1 ._c49 { opacity: 1; transform: translateY(0); }
   padding: 9px 18px; border-radius: 999px; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
 }
 ._c77[hidden] { display: none !important; }
+._c78 {
+  position: fixed;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(20px, env(safe-area-inset-bottom));
+  z-index: 42;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  background: rgba(18, 18, 23, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1.5px solid rgba(255, 255, 255, 0.18);
+  border-radius: 18px;
+  padding: 13px 20px;
+  color: #ffffff;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.38);
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity 0.4s ease, transform 0.4s ease, border-color 0.2s ease;
+}
+body._m1 ._c78 { opacity: 1; transform: translateY(0); }
+._c78._s_low { border-color: rgba(255, 107, 107, 0.75); }
+._c79 {
+  position: relative;
+  width: 36px;
+  height: 23px;
+  background: var(--p1);
+  border-radius: 0;
+  box-shadow: 4px -4px 0 #18181b, 6px -6px 0 rgba(255, 212, 0, 0.88);
+  flex-shrink: 0;
+}
+._c79::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 6px;
+  background: #111111;
+}
+._c80 { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.05; gap: 3px; }
+._c83 { font-family: var(--fm); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.1em; color: rgba(255, 255, 255, 0.65); }
+._c81 { font-size: clamp(1.85rem, 5.2vw, 2.3rem); font-weight: 900; color: #ffffff; transition: color 0.18s ease; }
+._c78._s_low ._c81 { color: #ff6b6b; }
+._c82 { font-size: 0.95rem; font-weight: 700; color: rgba(255, 255, 255, 0.76); margin-left: 3px; }
 @media (max-width: 400px) { ._c55 { display: none; } }
 "#;
 
@@ -638,10 +683,15 @@ pub fn generate_assets_rs(profile_json_src: &str) -> Result<String, String> {
         r#"</div>"#,
         r#"<button type="button" class="_c51 _c52" data-k="20" aria-label="Sound">🔇</button>"#,
         r#"</div><div class="_c58" data-k="21" hidden><span data-k="22">2</span>x COMBO!</div></header>"#,
+        r#"<div class="_c78" data-k="36" aria-live="polite">"#,
+        r#"<div class="_c79" aria-hidden="true"></div>"#,
+        r#"<div class="_c80"><span class="_c83">CARDS</span>"#,
+        r#"<div><span class="_c81 _c6" data-k="35">15</span><span class="_c82" data-k="37">枚</span></div>"#,
+        r#"</div></div>"#,
         r#"<div class="_c59" data-k="23" aria-hidden="true">"#,
         r#"<p class="_c60">MEISHI BATTLE START</p>"#,
         r#"<h2 class="_c61">名刺投げモード開始！</h2>"#,
-        r#"<p class="_c62">役職が高いほど高得点！社長を狙え！</p></div>"#,
+        r#"<p class="_c62">名刺ケースを当てて枚数補充！高役職を狙え！</p></div>"#,
         r#"<div class="_c63" data-k="24" hidden><div class="_c64">"#,
         r#"<p class="_c65">TIME UP // RESULT</p>"#,
         r#"<div class="_c66"><span class="_c67" data-k="25">A</span><span class="_c68" data-k="26"></span></div>"#,
@@ -675,11 +725,16 @@ pub fn generate_assets_rs(profile_json_src: &str) -> Result<String, String> {
         ("E_SND_OFF", "🔇".to_string(), 0x109),
         ("E_FREE", "FREE".to_string(), 0x10A),
         ("E_HITS_UNIT", "枚".to_string(), 0x10B),
+        ("E_RK_HIRA", "ヒラ".to_string(), 0x200),
         ("E_RK_KAKARI", "係長".to_string(), 0x201),
         ("E_RK_KACHO", "課長".to_string(), 0x202),
         ("E_RK_BUCHO", "部長".to_string(), 0x203),
         ("E_RK_SENMU", "専務".to_string(), 0x204),
         ("E_RK_SHACHO", "社長".to_string(), 0x205),
+        ("E_BOX_TAG", "+8枚".to_string(), 0x207),
+        ("E_HIT_REFILL", "📦 名刺補充! +8枚".to_string(), 0x208),
+        ("E_EMPTY_HUD", "補充中".to_string(), 0x209),
+        ("E_TOAST_EMPTY", "名刺切れ！補充中…（タップで早送り）".to_string(), 0x20A),
         ("E_HIT_NORM", "に命中!".to_string(), 0x210),
         ("E_HIT_HEAD", " ヘッドショット!".to_string(), 0x211),
         ("E_HIT_SHACHO_HS", "社長ヘッドショット!! 🎊".to_string(), 0x212),
@@ -698,6 +753,7 @@ pub fn generate_assets_rs(profile_json_src: &str) -> Result<String, String> {
         ("E_CLS_OPEN", "_s_op".to_string(), 0x306),
         ("E_CLS_ACT", "_s_ac".to_string(), 0x307),
         ("E_CLS_VIS", "_s_vis".to_string(), 0x308),
+        ("E_CLS_LOW", "_s_low".to_string(), 0x309),
     ];
 
     let mut out = String::with_capacity(65536);
