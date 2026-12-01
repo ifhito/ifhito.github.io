@@ -428,7 +428,7 @@ const RANKS: [RankSpec; 6] = [
     RankSpec {
         id: 3,
         pts: 350,
-        time_bonus: 0.5,
+        time_bonus: 1.0,
         card_bonus: 0,
         hw: 0.39,
         hh: 0.66,
@@ -442,7 +442,7 @@ const RANKS: [RankSpec; 6] = [
     RankSpec {
         id: 4,
         pts: 650,
-        time_bonus: 1.0,
+        time_bonus: 2.0,
         card_bonus: 1,
         hw: 0.36,
         hh: 0.62,
@@ -456,7 +456,7 @@ const RANKS: [RankSpec; 6] = [
     RankSpec {
         id: 5,
         pts: 1200,
-        time_bonus: 1.5,
+        time_bonus: 3.0,
         card_bonus: 2,
         hw: 0.33,
         hh: 0.58,

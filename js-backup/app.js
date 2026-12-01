@@ -1062,7 +1062,7 @@
     bucho: {
       title: '部長',
       pts: 350,
-      timeBonus: 0.5,
+      timeBonus: 1.0,
       cardBonus: 0,
       hw: 0.39,
       hh: 0.66,
@@ -1075,7 +1075,7 @@
     senmu: {
       title: '専務',
       pts: 650,
-      timeBonus: 1.0,
+      timeBonus: 2.0,
       cardBonus: 1,
       hw: 0.36,
       hh: 0.62,
@@ -1088,7 +1088,7 @@
     shacho: {
       title: '社長',
       pts: 1200,
-      timeBonus: 1.5,
+      timeBonus: 3.0,
       cardBonus: 2,
       hw: 0.33,
       hh: 0.58,
