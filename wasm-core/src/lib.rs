@@ -1152,12 +1152,17 @@ impl App {
     }
 
     fn throw_card(&mut self, dx: f32, upward_dy: f32, speed: f32) -> bool {
-        if !self.running || self.result_open || self.cards_left <= 0 {
+        if !self.running || self.result_open {
             return false;
         }
-        self.cards_left -= 1;
-        if self.cards_left == 0 {
-            self.reload_timer = EMERGENCY_RELOAD_SECS;
+        if !self.endless_mode {
+            if self.cards_left <= 0 {
+                return false;
+            }
+            self.cards_left -= 1;
+            if self.cards_left == 0 {
+                self.reload_timer = EMERGENCY_RELOAD_SECS;
+            }
         }
         let (vx, vy, vz) = self.compute_launch_vel(dx, upward_dy, speed);
         let spin_dir = if dx >= 0.0 { 1.0 } else { -1.0 };
@@ -1192,26 +1197,30 @@ impl App {
         }
         host_text(EL_HUD_SCORE, &format!("{}", self.score));
         host_text(EL_HUD_BEST, &format!("{}", self.best_score));
-        if self.cards_left <= 0 {
-            let em = dec(&E_EMPTY_HUD.0, E_EMPTY_HUD.1);
-            host_text(EL_HUD_CARDS, &em);
-            host_text(EL_HUD_CARDS_UNIT, "");
-        } else {
-            let unit = dec(&E_HITS_UNIT.0, E_HITS_UNIT.1);
-            host_text(EL_HUD_CARDS, &format!("{}", self.cards_left));
-            host_text(EL_HUD_CARDS_UNIT, &unit);
-        }
-        if self.cards_left <= 4 {
-            host_cls_add(EL_HUD_CARDS, &self.cls_low);
-            host_cls_add(EL_HUD_CARDS_BOX, &self.cls_low);
-        } else {
-            host_cls_rem(EL_HUD_CARDS, &self.cls_low);
-            host_cls_rem(EL_HUD_CARDS_BOX, &self.cls_low);
-        }
         if self.endless_mode {
             let f = dec(&E_FREE.0, E_FREE.1);
+            host_text(EL_HUD_CARDS, &f);
+            host_text(EL_HUD_CARDS_UNIT, "");
+            host_cls_rem(EL_HUD_CARDS, &self.cls_low);
+            host_cls_rem(EL_HUD_CARDS_BOX, &self.cls_low);
             host_text(EL_HUD_TIME, &f);
         } else {
+            if self.cards_left <= 0 {
+                let em = dec(&E_EMPTY_HUD.0, E_EMPTY_HUD.1);
+                host_text(EL_HUD_CARDS, &em);
+                host_text(EL_HUD_CARDS_UNIT, "");
+            } else {
+                let unit = dec(&E_HITS_UNIT.0, E_HITS_UNIT.1);
+                host_text(EL_HUD_CARDS, &format!("{}", self.cards_left));
+                host_text(EL_HUD_CARDS_UNIT, &unit);
+            }
+            if self.cards_left <= 4 {
+                host_cls_add(EL_HUD_CARDS, &self.cls_low);
+                host_cls_add(EL_HUD_CARDS_BOX, &self.cls_low);
+            } else {
+                host_cls_rem(EL_HUD_CARDS, &self.cls_low);
+                host_cls_rem(EL_HUD_CARDS_BOX, &self.cls_low);
+            }
             host_text(EL_HUD_TIME, &format!("{:.1}", self.time_left.max(0.0)));
         }
         if self.combo >= 2 {
@@ -1293,8 +1302,8 @@ impl App {
         }
 
         if !self.result_open {
-            // Emergency reload when out of cards
-            if self.cards_left <= 0 {
+            // Emergency reload when out of cards (timed mode only)
+            if !self.endless_mode && self.cards_left <= 0 {
                 self.reload_timer -= dt;
                 if self.reload_timer <= 0.0 {
                     self.cards_left = EMERGENCY_RELOAD_GAIN;
@@ -1311,14 +1320,16 @@ impl App {
                 self.spawn_timer = 1.05;
             }
 
-            // Spawn floating 3D Meishi Supply Box (faster when low on cards!)
-            if self.cards_left <= 6 && self.supplies.is_empty() && self.supply_timer > 0.85 {
-                self.supply_timer = 0.85;
-            }
-            self.supply_timer -= dt;
-            if self.supply_timer <= 0.0 && self.supplies.len() < 2 {
-                self.spawn_supply(None, None, None);
-                self.supply_timer = if self.cards_left <= 8 { 4.2 } else { 6.8 };
+            // Spawn floating 3D Meishi Supply Case in timed mode
+            if !self.endless_mode {
+                if self.cards_left <= 6 && self.supplies.is_empty() && self.supply_timer > 0.85 {
+                    self.supply_timer = 0.85;
+                }
+                self.supply_timer -= dt;
+                if self.supply_timer <= 0.0 && self.supplies.len() < 2 {
+                    self.spawn_supply(None, None, None);
+                    self.supply_timer = if self.cards_left <= 8 { 4.2 } else { 6.8 };
+                }
             }
         }
 
@@ -1649,7 +1660,7 @@ impl App {
             label.push_str(&format!(" +{:.0}s", spec.time_bonus));
         }
 
-        if spec.card_bonus > 0 && !self.result_open {
+        if !self.endless_mode && spec.card_bonus > 0 && !self.result_open {
             let was_empty = self.cards_left <= 0;
             self.cards_left = (self.cards_left + spec.card_bonus).min(MAX_CARDS);
             self.reload_timer = 0.0;
@@ -2988,7 +2999,7 @@ impl App {
 
                     host_transform(EL_CARD, "");
                 } else {
-                    if self.cards_left <= 0 {
+                    if !self.endless_mode && self.cards_left <= 0 {
                         // Tap/swipe while empty speeds up emergency reload!
                         self.reload_timer = (self.reload_timer - 0.45).max(0.05);
                         host_transform(EL_CARD, "");
@@ -3001,7 +3012,7 @@ impl App {
                     if (upward_dy > 16.0 && speed > 0.18) || upward_dy > 24.0 {
                         if self.throw_card(total_dx, upward_dy, speed) {
                             unsafe { _a(4, (0.8 + speed * 0.35).min(1.6), 0) };
-                            if self.cards_left > 0 {
+                            if self.endless_mode || self.cards_left > 0 {
                                 self.respawn_hand_card();
                             } else {
                                 host_transform(EL_CARD, "");
@@ -3495,6 +3506,42 @@ mod tests {
             assert!(y_mid > 1.25 && y_mid < 1.85, "Medium swipe should hit torso height (got {})", y_mid);
             assert!(y_high > 2.35, "Long swipe should reach high bobbing headshots (got {})", y_high);
             assert!(y_high - y_low > 1.7, "Must provide >1.7m vertical aim span at 7.5m");
+        });
+    }
+
+    #[test]
+    fn test_endless_mode_has_unlimited_cards() {
+        reset_mock();
+        _i(1_700_000_000_000.0);
+
+        for f in 0..3 {
+            let t0 = 200.0 + (f as f64) * 120.0;
+            _p(0, 0, 60 + f, 195.0, 450.0, -1, t0);
+            _p(1, 0, 60 + f, 195.0, 350.0, -1, t0 + 20.0);
+            _p(2, 0, 60 + f, 195.0, 300.0, -1, t0 + 40.0);
+        }
+
+        // Switch to Endless / Free Practice mode (cmd 5)
+        _c(5, 0);
+
+        MOCK.with(|m| {
+            let mh = m.borrow();
+            assert_eq!(mh.text.get(&EL_HUD_TIME).map(|s| s.as_str()), Some("FREE"));
+            assert_eq!(mh.text.get(&EL_HUD_CARDS).map(|s| s.as_str()), Some("FREE"));
+            assert_eq!(mh.text.get(&EL_HUD_CARDS_UNIT).map(|s| s.as_str()), Some(""));
+        });
+
+        // Throw 40 cards in a row -> never runs out!
+        with_app(|app| {
+            for _ in 0..40 {
+                assert!(app.throw_card(0.0, 120.0, 0.8));
+            }
+        });
+        _t(2000.0);
+        MOCK.with(|m| {
+            let mh = m.borrow();
+            assert_eq!(mh.text.get(&EL_HUD_CARDS).map(|s| s.as_str()), Some("FREE"));
+            assert!(!mh.classes[&EL_HUD_CARDS_BOX].contains("_s_low"));
         });
     }
 }

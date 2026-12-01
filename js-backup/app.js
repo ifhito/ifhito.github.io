@@ -792,7 +792,7 @@
       // Gentle release -> Snap back to rest (CSS .is-flipped handles rotation)
       meishiCard.style.transform = '';
     } else {
-      if (game.cardsLeft <= 0) {
+      if (game.mode !== 'endless' && game.cardsLeft <= 0) {
         game.reloadTimer = Math.max(0.05, game.reloadTimer - 0.45);
         meishiCard.style.transform = '';
         meishiCard.style.opacity = '0.32';
@@ -804,7 +804,7 @@
       if ((upwardDy > 16 && speed > 0.18) || upwardDy > 24) {
         if (game.throwCard(totalDx, upwardDy, vx, vy, speed)) {
           sfx.whoosh(Math.min(1.6, 0.8 + speed * 0.35));
-          if (game.cardsLeft > 0) {
+          if (game.mode === 'endless' || game.cardsLeft > 0) {
             respawnHandCard();
           } else {
             meishiCard.style.transform = '';
@@ -1177,9 +1177,12 @@
     }
 
     throwCard(dx, upwardDy, vx, vy, speed) {
-      if (!this.running || !gameResult.hidden || this.cardsLeft <= 0) return false;
-      this.cardsLeft--;
-      if (this.cardsLeft === 0) this.reloadTimer = 2.0;
+      if (!this.running || !gameResult.hidden) return false;
+      if (this.mode !== 'endless') {
+        if (this.cardsLeft <= 0) return false;
+        this.cardsLeft--;
+        if (this.cardsLeft === 0) this.reloadTimer = 2.0;
+      }
       const vel = this.computeLaunchVelocity(dx, upwardDy, vx, vy, speed);
       const spinDir = dx >= 0 ? 1 : -1;
       this.cards.push({
@@ -1311,10 +1314,17 @@
       hudScore.textContent = String(this.score);
       hudBest.textContent = String(this.bestScore);
       if (hudCards) {
-        hudCards.textContent = this.cardsLeft <= 0 ? '補充中' : String(this.cardsLeft);
-        if (hudCardsUnit) hudCardsUnit.textContent = this.cardsLeft <= 0 ? '' : '枚';
-        hudCards.classList.toggle('is-low', this.cardsLeft <= 4);
-        if (hudCardsBox) hudCardsBox.classList.toggle('is-low', this.cardsLeft <= 4);
+        if (this.mode === 'endless') {
+          hudCards.textContent = 'FREE';
+          if (hudCardsUnit) hudCardsUnit.textContent = '';
+          hudCards.classList.remove('is-low');
+          if (hudCardsBox) hudCardsBox.classList.remove('is-low');
+        } else {
+          hudCards.textContent = this.cardsLeft <= 0 ? '補充中' : String(this.cardsLeft);
+          if (hudCardsUnit) hudCardsUnit.textContent = this.cardsLeft <= 0 ? '' : '枚';
+          hudCards.classList.toggle('is-low', this.cardsLeft <= 4);
+          if (hudCardsBox) hudCardsBox.classList.toggle('is-low', this.cardsLeft <= 4);
+        }
       }
       hudTime.textContent =
         this.mode === 'endless' ? 'FREE' : Math.max(0, this.timeLeft).toFixed(1);
@@ -1379,7 +1389,7 @@
 
       // Maintain 3..5 active Meishi targets & floating supply box
       if (gameResult.hidden) {
-        if (this.cardsLeft <= 0) {
+        if (this.mode !== 'endless' && this.cardsLeft <= 0) {
           this.reloadTimer -= dt;
           if (this.reloadTimer <= 0) {
             this.cardsLeft = 8;
@@ -1394,13 +1404,15 @@
           this.spawnTarget();
           this.spawnTimer = 1.05;
         }
-        if (this.cardsLeft <= 6 && (!this.supplies || this.supplies.length === 0) && this.supplyTimer > 0.85) {
-          this.supplyTimer = 0.85;
-        }
-        this.supplyTimer -= dt;
-        if (this.supplyTimer <= 0 && this.supplies.length < 2) {
-          this.spawnSupply();
-          this.supplyTimer = this.cardsLeft <= 8 ? 4.2 : 6.8;
+        if (this.mode !== 'endless') {
+          if (this.cardsLeft <= 6 && (!this.supplies || this.supplies.length === 0) && this.supplyTimer > 0.85) {
+            this.supplyTimer = 0.85;
+          }
+          this.supplyTimer -= dt;
+          if (this.supplyTimer <= 0 && this.supplies.length < 2) {
+            this.spawnSupply();
+            this.supplyTimer = this.cardsLeft <= 8 ? 4.2 : 6.8;
+          }
         }
       }
 
@@ -1611,7 +1623,7 @@
         this.timeLeft = Math.min(45, this.timeLeft + spec.timeBonus);
         label += ` +${spec.timeBonus.toFixed(0)}s`;
       }
-      if (spec.cardBonus > 0 && gameResult.hidden) {
+      if (this.mode !== 'endless' && spec.cardBonus > 0 && gameResult.hidden) {
         const wasEmpty = this.cardsLeft <= 0;
         this.cardsLeft = Math.min(25, this.cardsLeft + spec.cardBonus);
         this.reloadTimer = 0;
