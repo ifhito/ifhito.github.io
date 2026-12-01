@@ -8,8 +8,21 @@
   let W = null;
   let X = null;
   let A = null;
+  let H = null;
   let S = false;
+  let U = false;
   let R = 0;
+
+  const SILENT_WAV =
+    'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+  const syncSession = (on) => {
+    if (navigator.audioSession) {
+      try {
+        navigator.audioSession.type = on ? 'playback' : 'ambient';
+      } catch (_) {}
+    }
+  };
 
   const K_BEST = '_mt_b1';
   const FAMS = [
@@ -67,6 +80,7 @@
     const send = (kind) => (e) => {
       if (kind === 0 && e.button !== undefined && e.button !== 0) return;
       if (kind === 0) node.setPointerCapture?.(e.pointerId);
+      if (kind === 2 && S) ac();
       const cb = kind === 0 && e.target.closest ? e.target.closest('[data-c]') : null;
       const ci = cb ? +cb.dataset.c : -1;
       W._p(kind, target, e.pointerId, e.clientX, e.clientY, ci, performance.now());
@@ -79,13 +93,44 @@
 
   const ac = () => {
     if (!S) return null;
+    syncSession(true);
     if (!A) {
       const C = window.AudioContext || window.webkitAudioContext;
       if (C) A = new C();
     }
-    if (A && A.state === 'suspended') A.resume().catch(() => {});
+    if (!A) return null;
+    if (!U) {
+      U = true;
+      try {
+        const b = A.createBuffer(1, 1, 22050);
+        const s = A.createBufferSource();
+        s.buffer = b;
+        s.connect(A.destination);
+        s.start(0);
+      } catch (_) {}
+      try {
+        if (!H) {
+          H = new Audio(SILENT_WAV);
+          H.setAttribute('playsinline', '');
+          H.volume = 0.01;
+        }
+        H.currentTime = 0;
+        H.play().catch(() => {});
+      } catch (_) {}
+    }
+    if (A.state !== 'running') {
+      A.resume().catch(() => {});
+    }
     return A;
   };
+
+  window.addEventListener(
+    'touchend',
+    () => {
+      if (S) ac();
+    },
+    { passive: true }
+  );
 
   const tone = (ctx, type, f0, f1, g0, dur, t0) => {
     const o = ctx.createOscillator();
@@ -97,11 +142,10 @@
     g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
     o.connect(g).connect(ctx.destination);
     o.start(t0);
-    o.stop(t0 + dur + 0.01);
+    o.stop(t0 + dur + 0.015);
   };
 
-  const noiseBurst = (ctx, dur, powDecay, f0, f1, q, g0) => {
-    const t0 = ctx.currentTime;
+  const noiseBurst = (ctx, dur, powDecay, f0, f1, q, g0, t0) => {
     const n = Math.floor(ctx.sampleRate * dur);
     const b = ctx.createBuffer(1, n, ctx.sampleRate);
     const d = b.getChannelData(0);
@@ -110,8 +154,8 @@
     src.buffer = b;
     const flt = ctx.createBiquadFilter();
     flt.type = 'bandpass';
-    flt.frequency.setValueAtTime(f0, t0);
-    flt.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
+    flt.frequency.setValueAtTime(Math.max(100, f0), t0);
+    flt.frequency.exponentialRampToValueAtTime(Math.max(100, f1), t0 + dur);
     flt.Q.value = q;
     const g = ctx.createGain();
     g.gain.setValueAtTime(g0, t0);
@@ -124,31 +168,47 @@
     if (kind === 8) return S ? 1 : 0;
     if (kind === 7) {
       S = !S;
-      if (S) playAudio(2, 0, 0);
+      syncSession(S);
+      if (S) {
+        U = false;
+        playAudio(2, 0, 0);
+      } else if (A && A.state === 'running') {
+        A.suspend().catch(() => {});
+      }
       return S ? 1 : 0;
     }
     const ctx = ac();
     if (!ctx) return 0;
-    const now = ctx.currentTime;
-    if (kind === 1) {
-      tone(ctx, 'triangle', 240, 520, 0.08, 0.075, now);
-    } else if (kind === 2) {
-      tone(ctx, 'sine', 580, 860, 0.09, 0.07, now);
-    } else if (kind === 3) {
-      [659.25, 987.77].forEach((f, i) => tone(ctx, 'triangle', f, 0, 0.1, 0.14, now + i * 0.06));
-    } else if (kind === 4) {
-      noiseBurst(ctx, 0.14, 1.0, 900 * p1, 2600, 1.8, 0.18);
-    } else if (kind === 5) {
-      noiseBurst(ctx, 0.055, 1.6, 2200, 680, 1.4, 0.28);
-      tone(ctx, 'sine', 175, 52, 0.26, 0.08, now);
-      const bf = 523.25 * Math.pow(1.06, Math.min(p1 - 1, 10));
-      (p2 ? [bf, bf * 1.25, bf * 1.5] : [bf]).forEach((f, i) =>
-        tone(ctx, 'triangle', f, 0, 0.1, 0.22, now + i * 0.045)
-      );
-    } else if (kind === 6) {
-      [440, 554.37, 659.25, 880].forEach((f, i) =>
-        tone(ctx, 'triangle', f, 0, 0.11, 0.3, now + i * 0.065)
-      );
+    if (kind === 0) return 1;
+
+    const emit = () => {
+      const now = ctx.currentTime + 0.005;
+      if (kind === 1) {
+        tone(ctx, 'triangle', 260, 560, 0.18, 0.08, now);
+      } else if (kind === 2) {
+        tone(ctx, 'sine', 580, 880, 0.2, 0.08, now);
+      } else if (kind === 3) {
+        [659.25, 987.77].forEach((f, i) => tone(ctx, 'triangle', f, 0, 0.2, 0.15, now + i * 0.06));
+      } else if (kind === 4) {
+        noiseBurst(ctx, 0.14, 1.0, 900 * p1, 2600, 1.8, 0.26, now);
+      } else if (kind === 5) {
+        noiseBurst(ctx, 0.06, 1.6, 2200, 680, 1.4, 0.36, now);
+        tone(ctx, 'triangle', 210, 75, 0.32, 0.085, now);
+        const bf = 523.25 * Math.pow(1.06, Math.min(p1 - 1, 10));
+        (p2 ? [bf, bf * 1.25, bf * 1.5] : [bf]).forEach((f, i) =>
+          tone(ctx, 'triangle', f, 0, 0.18, 0.22, now + i * 0.045)
+        );
+      } else if (kind === 6) {
+        [440, 554.37, 659.25, 880].forEach((f, i) =>
+          tone(ctx, 'triangle', f, 0, 0.2, 0.3, now + i * 0.065)
+        );
+      }
+    };
+
+    if (ctx.state !== 'running') {
+      ctx.resume().then(emit).catch(() => {});
+    } else {
+      emit();
     }
     return 1;
   };

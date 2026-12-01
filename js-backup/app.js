@@ -109,50 +109,92 @@
     constructor() {
       this.ctx = null;
       this.enabled = false;
+      this.unlocked = false;
+      this.htmlAudio = null;
+    }
+
+    syncSession() {
+      if (navigator.audioSession) {
+        try {
+          navigator.audioSession.type = this.enabled ? 'playback' : 'ambient';
+        } catch (_) {}
+      }
     }
 
     init() {
       if (!this.enabled) return null;
+      this.syncSession();
       if (!this.ctx) {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (AudioCtx) this.ctx = new AudioCtx();
       }
-      if (this.ctx && this.ctx.state === 'suspended') {
+      if (!this.ctx) return null;
+      if (!this.unlocked) {
+        this.unlocked = true;
+        try {
+          const b = this.ctx.createBuffer(1, 1, 22050);
+          const s = this.ctx.createBufferSource();
+          s.buffer = b;
+          s.connect(this.ctx.destination);
+          s.start(0);
+        } catch (_) {}
+        try {
+          if (!this.htmlAudio) {
+            this.htmlAudio = new Audio(
+              'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA'
+            );
+            this.htmlAudio.setAttribute('playsinline', '');
+            this.htmlAudio.volume = 0.01;
+          }
+          this.htmlAudio.play().catch(() => {});
+        } catch (_) {}
+      }
+      if (this.ctx.state !== 'running') {
         this.ctx.resume().catch(() => {});
       }
       return this.ctx;
     }
 
-    flip() {
+    runReady(fn) {
       const ctx = this.init();
       if (!ctx) return;
-      const now = ctx.currentTime;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(240, now);
-      osc.frequency.exponentialRampToValueAtTime(520, now + 0.065);
-      gain.gain.setValueAtTime(0.08, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.08);
+      if (ctx.state !== 'running') {
+        ctx.resume().then(() => fn(ctx)).catch(() => {});
+      } else {
+        fn(ctx);
+      }
+    }
+
+    flip() {
+      this.runReady((ctx) => {
+        const now = ctx.currentTime + 0.005;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(260, now);
+        osc.frequency.exponentialRampToValueAtTime(560, now + 0.065);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.09);
+      });
     }
 
     select() {
-      const ctx = this.init();
-      if (!ctx) return;
-      const now = ctx.currentTime;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(580, now);
-      osc.frequency.exponentialRampToValueAtTime(860, now + 0.055);
-      gain.gain.setValueAtTime(0.09, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.075);
+      this.runReady((ctx) => {
+        const now = ctx.currentTime + 0.005;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(580, now);
+        osc.frequency.exponentialRampToValueAtTime(880, now + 0.06);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.09);
+      });
     }
 
     copy() {
@@ -909,6 +951,8 @@
 
   function toggleSoundMute() {
     sfx.enabled = !sfx.enabled;
+    sfx.unlocked = false;
+    sfx.syncSession();
     const icon = sfx.enabled ? '🔊' : '🔇';
     if (btnSound) btnSound.textContent = icon;
     if (btnProfileSound) btnProfileSound.textContent = icon;
